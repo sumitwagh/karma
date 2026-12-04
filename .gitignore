@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.DS_Store
+apple/.build/
+apple/build-logs/
+xcuserdata/
+*.xcuserstate
+.vercel
