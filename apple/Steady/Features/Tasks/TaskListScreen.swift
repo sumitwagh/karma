@@ -311,7 +311,7 @@ struct HabitTaskRow: View {
             Text(habit.subtitle).font(.footnote).foregroundStyle(Palette.inkSecondary).lineLimit(1)
             Text("Today").font(.meta).foregroundStyle(Palette.accent)
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, 10)
         .contentShape(Rectangle())
     }
 }
@@ -329,9 +329,15 @@ struct QuickAddField: View {
     @Query private var tags: [Tag]
     @State private var text = ""
     @State private var priority: Priority = .none
+    @State private var picked: Date?
+    @State private var pickedHasTime = false
+    @State private var pickedTouched = false
+    @State private var showDate = false
     @FocusState private var focused: Bool
 
     private var effectivePriority: Priority { parsed.priority != .none ? parsed.priority : priority }
+    private var effectiveDue: Date? { pickedTouched ? picked : parsed.dueDate }
+    private var effectiveHasTime: Bool { pickedTouched ? pickedHasTime : parsed.hasTime }
 
     var body: some View {
         HStack(spacing: Space.s) {
@@ -343,9 +349,29 @@ struct QuickAddField: View {
                 .focused($focused)
                 .onSubmit(add)
                 .submitLabel(.done)
-            if let due = parsed.dueDate {
-                Pill(text: due.compactLabel(hasTime: parsed.hasTime), icon: "calendar", tint: Palette.accent)
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+            Button { showDate = true } label: {
+                Group {
+                    if let due = effectiveDue {
+                        Pill(text: due.compactLabel(hasTime: effectiveHasTime), icon: "calendar", tint: Palette.accent)
+                            .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    } else {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Palette.inkSecondary)
+                            .frame(width: 28, height: 28)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Deadline")
+            .accessibilityLabel(effectiveDue.map { "Deadline \($0.compactLabel(hasTime: effectiveHasTime))" } ?? "Set deadline")
+            .popover(isPresented: $showDate, arrowEdge: .bottom) {
+                DueDatePicker(date: Binding(get: { effectiveDue }, set: { picked = $0; pickedTouched = true }),
+                              hasTime: Binding(get: { effectiveHasTime }, set: { pickedHasTime = $0; pickedTouched = true }))
+                    .padding(Space.l)
+                    .frame(width: 330)
+                    .presentationCompactAdaptation(.popover)
             }
             PriorityButton(priority: Binding(get: { effectivePriority }, set: { priority = $0 }), size: 13)
         }
@@ -358,7 +384,7 @@ struct QuickAddField: View {
                 .strokeBorder(Palette.accent.opacity(focused ? 0.55 : 0), lineWidth: 1)
         }
         .animation(Motion.press, value: focused)
-        .animation(Motion.snappy, value: parsed.dueDate)
+        .animation(Motion.snappy, value: effectiveDue)
         .onAppear { if autofocus { focused = true } }
     }
 
@@ -367,10 +393,11 @@ struct QuickAddField: View {
     private func add() {
         let parsed = self.parsed
         guard !parsed.title.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        let task = TaskItem(title: parsed.title, dueDate: parsed.dueDate, hasTime: parsed.hasTime, priority: effectivePriority)
+        let task = TaskItem(title: parsed.title, dueDate: effectiveDue, hasTime: effectiveDue != nil && effectiveHasTime, priority: effectivePriority)
+        if effectiveDue != nil, task.bucket == .inbox { task.bucket = .anytime }
         task.sortIndex = -Date().timeIntervalSince1970
         switch context {
-        case .inbox: task.bucket = .inbox
+        case .inbox: task.bucket = task.dueDate == nil ? .inbox : .anytime
         case .today: if task.dueDate == nil { task.dueDate = Calendar.current.startOfDay(for: .now) }
         case .someday: task.bucket = .someday
         case .list(let id):
@@ -393,6 +420,7 @@ struct QuickAddField: View {
         }
         text = ""
         priority = .none
+        picked = nil; pickedHasTime = false; pickedTouched = false
         focused = true
         SoundFX.shared.play(.tap)
         onAdd?()

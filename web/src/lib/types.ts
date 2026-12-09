@@ -69,6 +69,41 @@ export interface Settings {
   weekStartsOn: 0 | 1;
   name: string;
   onboarded: boolean;
+  badge: boolean;
+  manifestLock: boolean;
+  manifestAutoLock: number; // minutes; 0 = when the tab is hidden
+}
+
+export type ManifestCategory = 'fitness' | 'health' | 'learning' | 'career' | 'finance' | 'growth' | 'lifestyle' | 'relationships' | 'creativity' | 'other';
+export type ManifestTracking = 'amount' | 'milestones' | 'days';
+export type ManifestStatus = 'notStarted' | 'inProgress' | 'completed' | 'paused';
+export type ManifestNoteKind = 'affirmation' | 'reason' | 'reflection';
+
+export interface ManifestMilestone { id: string; title: string; done: boolean; doneAt: string | null }
+export interface ManifestLog { id: string; date: string; amount: number; note: string } // date = ISO datetime
+export interface ManifestNote { id: string; text: string; kind: ManifestNoteKind; createdAt: string }
+
+export interface Manifestation {
+  id: string;
+  title: string;
+  details: string;
+  category: ManifestCategory;
+  tracking: ManifestTracking;
+  status: ManifestStatus;
+  target: number;
+  baseline: number;
+  unit: string;
+  startDate: string; // yyyy-mm-dd
+  deadline: string | null;
+  affirmation: string;
+  milestones: ManifestMilestone[];
+  logs: ManifestLog[];
+  notes: ManifestNote[];
+  createdAt: string;
+  completedAt: string | null;
+  celebrated: number;
+  order: number;
+  pinned?: boolean; // shown as a widget on Today
 }
 
 export interface Countdown { id: string; title: string; date: string; color: string }
@@ -80,5 +115,6 @@ export interface DB {
   habits: Habit[];
   focus: FocusSession[];
   countdowns: Countdown[];
+  manifestations: Manifestation[];
   settings: Settings;
 }

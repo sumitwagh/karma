@@ -10,6 +10,19 @@ struct SteadyApp: App {
     init() {
         container = Persistence.makeContainer(cloud: true)
         SeedData.seedIfNeeded(container.mainContext)
+        #if DEBUG
+        // Screenshot routes ("manifest", "manifest-detail") need example goals on an existing store.
+        if let route = Bundle.main.object(forInfoDictionaryKey: "SteadyDebugRoute") as? String, route.hasSuffix("seed"),
+           ((try? container.mainContext.fetchCount(FetchDescriptor<Habit>())) ?? 0) == 0 {
+            SeedData.seed(container.mainContext)
+            try? container.mainContext.save()
+        }
+        if let route = Bundle.main.object(forInfoDictionaryKey: "SteadyDebugRoute") as? String, route.hasPrefix("manifest"),
+           ((try? container.mainContext.fetchCount(FetchDescriptor<Manifestation>())) ?? 0) == 0 {
+            SeedData.seedManifestations(container.mainContext)
+            try? container.mainContext.save()
+        }
+        #endif
     }
 
     var body: some Scene {

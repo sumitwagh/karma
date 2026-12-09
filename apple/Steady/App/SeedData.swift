@@ -15,8 +15,64 @@ enum SeedData {
             return
         }
         seed(context)
+        seedManifestations(context)
         try? context.save()
         UserDefaults.standard.set(true, forKey: seededKey)
+    }
+
+    /// Example manifestations (also used by the DEBUG screenshot routes on an existing store).
+    static func seedManifestations(_ context: ModelContext) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        func d(_ n: Int) -> Date { cal.date(byAdding: .day, value: n, to: today)!.addingTimeInterval(10 * 3600) }
+
+        let weight = Manifestation(title: "Lose 20 kg", category: .fitness, tracking: .amount, target: 20, unit: "kg",
+                                   start: d(-34), deadline: d(56))
+        weight.affirmation = "My body gets stronger with every choice I make."
+        weight.status = .inProgress
+        weight.sortIndex = 1
+        context.insert(weight)
+        for (n, kg) in [(-33, 1.2), (-26, 0.8), (-19, 1.5), (-12, 0.9), (-5, 1.1), (-2, 0.6), (-1, 0.4), (0, 0.5)] {
+            let e = ManifestEntry(date: d(n), amount: kg); context.insert(e); e.manifestation = weight
+        }
+
+        let books = Manifestation(title: "Read 10 books", category: .learning, tracking: .milestones, target: 10, unit: "books",
+                                  start: d(-21), deadline: d(39))
+        books.affirmation = "I am a reader. I make time for what feeds my mind."
+        books.status = .inProgress
+        books.sortIndex = 2
+        context.insert(books)
+        let titles = ["Atomic Habits", "Deep Work", "The Psychology of Money", "Ikigai", "Show Your Work!",
+                      "Make Time", "Essentialism", "The Gita for Daily Living", "Range", "Four Thousand Weeks"]
+        for (i, t) in titles.enumerated() {
+            let ms = ManifestMilestone(title: t, sortIndex: Double(i))
+            context.insert(ms); ms.manifestation = books
+            if i < 4 { ms.isDone = true; ms.doneAt = d(-18 + i * 5) }
+        }
+
+        let meditate = Manifestation(title: "Meditate every day for 30 days", category: .growth, tracking: .days, target: 30,
+                                     unit: "days", start: d(-11), deadline: d(19))
+        meditate.affirmation = "I return to my breath. I am calm and present."
+        meditate.status = .inProgress
+        meditate.sortIndex = 3
+        context.insert(meditate)
+        for n in [-11, -10, -9, -7, -6, -5, -4, -3, -2, -1] {
+            let e = ManifestEntry(date: d(n), amount: 1); context.insert(e); e.manifestation = meditate
+        }
+        let why = ManifestNote(text: "A calmer mind makes me kinder at home and sharper at work.", kind: .reason)
+        context.insert(why); why.manifestation = meditate
+
+        let portfolio = Manifestation(title: "Launch my portfolio", category: .career, tracking: .milestones, target: 5,
+                                      start: d(-5), deadline: d(40))
+        portfolio.affirmation = "My work deserves to be seen."
+        portfolio.status = .inProgress
+        portfolio.sortIndex = 4
+        context.insert(portfolio)
+        for (i, t) in ["Pick 3 case studies", "Write the stories", "Design the site", "Build it", "Launch and share"].enumerated() {
+            let ms = ManifestMilestone(title: t, sortIndex: Double(i))
+            context.insert(ms); ms.manifestation = portfolio
+            if i == 0 { ms.isDone = true; ms.doneAt = d(-2) }
+        }
     }
 
     static func removeAll(_ context: ModelContext) {

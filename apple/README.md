@@ -1,6 +1,4 @@
-# Karma — iPhone & Mac
-
-> *Karmaṇy-evādhikāras te mā phaleṣhu kadāchana* — You have a right to your actions, never to their fruits.
+# Steady
 
 A calm, native productivity app for **iPhone and Mac**: Things 3's quiet design, TickTick's depth,
 and a little of Headspace's warmth. It's one multiplatform SwiftUI codebase.
@@ -9,7 +7,7 @@ and a little of Headspace's warmth. It's one multiplatform SwiftUI codebase.
 |---|---|
 | **Platforms** | iOS 18+ · macOS 15+ (one multiplatform target, not Catalyst) |
 | **Stack** | Swift 6 · SwiftUI · SwiftData + CloudKit · WidgetKit · App Intents · ActivityKit · AuthenticationServices · EventKit · Swift Charts |
-| **Icons** | SF Symbols (native), via `Icon("name")` |
+| **Icons** | [Phosphor](https://github.com/phosphor-icons/swift), **Fill** weight only (via `Icon(.name)`) |
 | **Backend** | None. iCloud (private CloudKit database) handles sync. |
 
 See **[DESIGN.md](DESIGN.md)** for the design brief (layout, type, spacing, colour, motion).
@@ -121,18 +119,3 @@ Widgets read the same SwiftData store through the App Group, and their buttons r
   stamped on every task edit so a future merge policy can compare.
 - Motion follows Emil Kowalski's principles (see DESIGN.md §6). Every animation goes through
   `Motion`/`withMotion`, which switches to a cross-fade under Reduce Motion.
-
-
----
-
-## What's new in Karma
-
-- **Brand**: KARMA mark (open ring + saffron point), new app icon, onboarding page with the Gita shloka.
-- **Task priority**: High / Medium / Low / None with a TickTick-style four-flag picker, in quick add, task detail, rows and sorting.
-- **Habit goals**: description, daily / specific days / weekly frequency, “achieve it all” or an amount per day (e.g. 8 glasses), start date, optional end date, goal days (7/21/30/66/100/365/forever), progress and achievement status.
-- **Streaks & milestones**: schedule-aware current and longest streaks, milestone badges (3 → 1000 days), celebrations for milestones and achieved goals.
-- **Statistics**: Overview / Tasks / Habits / Focus with Karma score curve, completion curve & rate, habit consistency, 12-week heatmap, focus minutes, insights.
-- **Settings**: sectioned settings (sidebar on Mac, grouped list on iPhone) with sound effects and celebrations toggles, appearance, task/habit/focus preferences, sync, data and About.
-- **Polish**: calendar title always single-line, adaptive headers, consistent spacing.
-
-> Internal target/folder names are still `Steady` and bundle IDs are unchanged (`com.sumitwagh.steady`, `group.com.sumitwagh.steady`, `iCloud.com.sumitwagh.steady`) so existing data and iCloud sync keep working.

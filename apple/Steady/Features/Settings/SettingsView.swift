@@ -3,16 +3,17 @@ import SwiftData
 import WidgetKit
 
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
-    case account, statistics, appearance, sounds, tasks, habits, focus, calendar, sync, data, about
+    case account, statistics, appearance, sounds, tasks, habits, manifest, focus, calendar, sync, data, about
     var id: String { rawValue }
     var title: String {
         switch self {
         case .account: "Account"
         case .statistics: "Statistics"
         case .appearance: "Appearance"
-        case .sounds: "Sounds & Notifications"
+        case .sounds: "Sounds & Badges"
         case .tasks: "Tasks"
         case .habits: "Habits"
+        case .manifest: "Manifest & Privacy"
         case .focus: "Focus"
         case .calendar: "Calendar"
         case .sync: "iCloud Sync"
@@ -28,6 +29,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .sounds: "speaker.wave.2"
         case .tasks: "checkmark.square"
         case .habits: "leaf"
+        case .manifest: "lock.shield"
         case .focus: "timer"
         case .calendar: "calendar"
         case .sync: "icloud"
@@ -43,6 +45,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .sounds: Palette.danger
         case .tasks: Palette.accent
         case .habits: Palette.success
+        case .manifest: Color(hex: "8B5CF6")
         case .focus: Palette.flame
         case .calendar: Palette.danger
         case .sync: Color(hex: "0EA5E9")
@@ -51,7 +54,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         }
     }
     static var groups: [[SettingsPane]] {
-        [[.account, .statistics], [.appearance, .sounds], [.tasks, .habits, .focus, .calendar], [.sync, .data], [.about]]
+        [[.account, .statistics], [.appearance, .sounds], [.tasks, .habits, .manifest, .focus, .calendar], [.sync, .data], [.about]]
     }
 }
 
@@ -167,6 +170,11 @@ struct SettingsPaneView: View {
     @AppStorage("fx.celebrations") private var celebrations = true
     @AppStorage("tasks.sort") private var sortRaw = TaskSort.date.rawValue
     @AppStorage("habits.milestones") private var milestones = true
+    @AppStorage(AppBadge.enabledKey) private var badgeOn = true
+    @AppStorage(AppBadge.modeKey) private var badgeMode = 0
+    @State private var lockOn = ManifestPrivacy.isLockEnabled
+    @State private var autoLock = ManifestPrivacy.autoLockMinutes
+    @State private var hideWidgets = ManifestPrivacy.widgetPreference
     @State private var iCloud = SyncPreferences.iCloudEnabled
     @State private var events = CalendarEvents.shared
     @State private var confirmReset = false
@@ -232,7 +240,19 @@ struct SettingsPaneView: View {
                     }
                 }
             }
-            footnote("Soft tones when you complete tasks and habits. On iPhone they follow the silent switch. Reminders use system notifications; manage them in System Settings › Notifications › Karma.")
+            footnote("Soft tones when you complete tasks and habits. On iPhone they follow the silent switch.")
+            group {
+                Toggle("App icon badge", isOn: $badgeOn)
+                    .onChange(of: badgeOn) { _, _ in NotificationCenter.default.post(name: .init("karma.badge.refresh"), object: nil) }
+                if badgeOn {
+                    Divider()
+                    Picker("Count", selection: $badgeMode) {
+                        ForEach(AppBadge.Mode.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                    .onChange(of: badgeMode) { _, _ in NotificationCenter.default.post(name: .init("karma.badge.refresh"), object: nil) }
+                }
+            }
+            footnote("The badge on the app icon shows open tasks due today and anything overdue. It updates as you complete tasks, on every device, and disappears at zero. Allow badges for Karma in System Settings › Notifications.")
 
         case .tasks:
             group {
@@ -259,6 +279,9 @@ struct SettingsPaneView: View {
             }
             footnote("Streaks skip days a habit isn't scheduled, so rest days never break them.")
 
+        case .manifest:
+            manifestSettings
+
         case .focus:
             focusSettings
 
@@ -283,6 +306,7 @@ struct SettingsPaneView: View {
                 Divider()
                 Button("Load sample data") {
                     SeedData.seed(context)
+                    SeedData.seedManifestations(context)
                     try? context.save()
                     WidgetCenter.shared.reloadAllTimelines()
                     SoundFX.shared.play(.success)
@@ -311,6 +335,43 @@ struct SettingsPaneView: View {
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var manifestSettings: some View {
+        let vault = app.vault
+        return VStack(alignment: .leading, spacing: Space.l) {
+            group {
+                Toggle(isOn: Binding(get: { lockOn }, set: { on in
+                    Task {
+                        let ok = await vault.setEnabled(on)
+                        lockOn = ok ? on : ManifestPrivacy.isLockEnabled
+                    }
+                })) {
+                    Label("Lock with \(vault.biometryName)", systemImage: vault.biometryIcon)
+                }
+                .disabled(!vault.canLock && !lockOn)
+                if lockOn {
+                    Divider()
+                    Picker("Lock automatically", selection: $autoLock) {
+                        Text("When I leave Karma").tag(0)
+                        Text("After 1 minute").tag(1)
+                        Text("After 5 minutes").tag(5)
+                        Text("After 15 minutes").tag(15)
+                    }
+                    .onChange(of: autoLock) { _, v in ManifestPrivacy.autoLockMinutes = v }
+                    Divider()
+                    Toggle("Hide details in widgets", isOn: $hideWidgets)
+                        .onChange(of: hideWidgets) { _, v in
+                            ManifestPrivacy.widgetPreference = v
+                            WidgetCenter.shared.reloadTimelines(ofKind: WidgetKinds.manifest)
+                        }
+                }
+            }
+            if let err = vault.lastError { footnote(err).foregroundStyle(Palette.danger) }
+            footnote(vault.canLock
+                     ? "When locked, Manifest asks for \(vault.biometryName) before showing anything, covers itself in the app switcher, and widgets show only a discreet placeholder. Turning the lock on or off also asks for \(vault.biometryName)."
+                     : "Set a passcode on this device to lock Manifest.")
         }
     }
 

@@ -4,6 +4,17 @@
 <dict>
 	<key>CFBundleName</key>
 	<string>Karma</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.sumitwagh.karma</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>karma</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

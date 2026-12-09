@@ -6,6 +6,7 @@ import { parseQuickAdd } from '../lib/quickadd';
 import { addDays, diffDays, dkey, parseKey, relativeLabel, today, todayKey } from '../lib/dates';
 import { play } from '../lib/sound';
 import { toast, checkHabit } from '../lib/feedback';
+import { ManifestMiniWidgets } from '../components/ManifestWidgets';
 import { activeOn, isDone, dailyTarget, amount } from '../lib/habits';
 import { Checkbox, Empty, PriorityButton, PriorityFlag } from '../components/ui';
 
@@ -119,6 +120,7 @@ export function TasksView({ sel, selectedId, onSelect }: { sel: ListSel; selecte
         )}
       </div>
 
+      {sel.kind === 'smart' && sel.id === 'today' && <ManifestMiniWidgets />}
       {!(sel.kind === 'smart' && sel.id === 'logbook') && <QuickAdd sel={sel} />}
 
       {todaysHabits.length > 0 && (
@@ -165,22 +167,28 @@ function TaskRow({ task: t, selected, onSelect, onToggle }: { task: Task; select
   const list = lists.find(l => l.id === t.listId);
   const due = t.dueDate ? diffDays(parseKey(t.dueDate), today()) : null;
   const doneItems = t.checklist.filter(c => c.done).length;
+  const hasMeta = !!t.dueDate || !!list || t.checklist.length > 0 || t.tags.length > 0;
   return (
-    <div className={`task-row ${t.completedAt ? 'done' : ''} ${selected ? 'selected' : ''}`} onClick={onSelect} role="button" tabIndex={0}
+    <div className={`task-row two ${t.completedAt ? 'done' : ''} ${selected ? 'selected' : ''}`} onClick={onSelect} role="button" tabIndex={0}
       onKeyDown={e => { if (e.key === 'Enter') onSelect(); if (e.key === ' ') { e.preventDefault(); onToggle(); } }}>
       <Checkbox checked={!!t.completedAt} onChange={onToggle} priority={t.priority} label={`Complete ${t.title}`} />
-      <span className="title">{t.title || 'Untitled'}</span>
-      <span className="meta">
-        {t.checklist.length > 0 && <span>{doneItems}/{t.checklist.length}</span>}
-        {t.tags.slice(0, 2).map(tag => <span key={tag} className="pill">#{tag}</span>)}
-        {list && <span className="row" style={{ gap: 4 }}><i style={{ width: 7, height: 7, borderRadius: 4, background: list.color, display: 'block' }} /><span className="hide-sm">{list.name}</span></span>}
-        {t.dueDate && !t.completedAt && (
-          <span className={due! < 0 ? 'overdue' : due === 0 ? 'today' : ''}>
-            {relativeLabel(t.dueDate).replace(' days overdue', 'd overdue')}{t.dueTime ? ` ${t.dueTime}` : ''}
+      <div className="body">
+        <span className="title">{t.title || 'Untitled'}</span>
+        {t.notes && !t.completedAt && <span className="notes">{t.notes}</span>}
+        {hasMeta && (
+          <span className="meta-line">
+            {t.dueDate && (
+              <span className={t.completedAt ? '' : due! < 0 ? 'overdue' : due === 0 ? 'today' : 'future'}>
+                <Calendar size={11} /> {relativeLabel(t.dueDate).replace(' days overdue', 'd overdue')}{t.dueTime ? ` · ${t.dueTime}` : ''}
+              </span>
+            )}
+            {list && <span><i className="dot" style={{ background: list.color }} />{list.name}</span>}
+            {t.checklist.length > 0 && <span><ListChecks size={11} /> {doneItems}/{t.checklist.length}</span>}
+            {t.tags.slice(0, 2).map(tag => <span key={tag}>#{tag}</span>)}
           </span>
         )}
-        {t.priority > 0 && <PriorityFlag p={t.priority} size={13} />}
-      </span>
+      </div>
+      {t.priority > 0 && !t.completedAt && <span className="flag-slot"><PriorityFlag p={t.priority} size={13} /></span>}
     </div>
   );
 }
@@ -188,11 +196,14 @@ function TaskRow({ task: t, selected, onSelect, onToggle }: { task: Task; select
 function QuickAdd({ sel }: { sel: ListSel }) {
   const [text, setText] = useState('');
   const [prio, setPrio] = useState<Priority>(0);
+  const [picked, setPicked] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
   const parsed = text ? parseQuickAdd(text) : null;
+  const due = picked ?? parsed?.dueDate ?? null;
   const submit = () => {
     if (!parsed?.title) return;
-    const base: Partial<Task> = { title: parsed.title, priority: parsed.priority ?? prio, tags: parsed.tags, dueDate: parsed.dueDate ?? null, dueTime: parsed.dueTime ?? null };
+    const base: Partial<Task> = { title: parsed.title, priority: parsed.priority ?? prio, tags: parsed.tags, dueDate: due, dueTime: picked ? null : parsed.dueTime ?? null };
     if (sel.kind === 'list') { base.listId = sel.id; base.when = 'anytime'; }
     else if (sel.id === 'today' && !base.dueDate) { base.dueDate = todayKey(); base.when = 'anytime'; }
     else if (sel.id === 'upcoming' && !base.dueDate) { base.dueDate = dkey(addDays(today(), 1)); base.when = 'anytime'; }
@@ -201,19 +212,19 @@ function QuickAdd({ sel }: { sel: ListSel }) {
     else base.when = base.dueDate ? 'anytime' : 'inbox';
     actions.addTask(base);
     play('drop');
-    setText(''); setPrio(0);
+    setText(''); setPrio(0); setPicked(null);
   };
-  const hints = parsed && parsed.dueDate;
   return (
     <div className="quick-add">
       <Plus size={18} color="var(--accent)" />
       <input ref={ref} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') setText(''); }}
         placeholder={`Add a task… try “call mom tomorrow 6pm !high”`} aria-label="New task" />
-      {hints ? (
-        <span className="hint row">
-          {parsed!.dueDate && <span className="pill"><Calendar size={11} /> {relativeLabel(parsed!.dueDate)}{parsed!.dueTime ? ` ${parsed!.dueTime}` : ''}</span>}
-        </span>
-      ) : null}
+      <label className={`date-chip ${due ? 'set' : ''}`} title="Deadline" onClick={() => { try { dateRef.current?.showPicker(); } catch { /* older browsers open on focus */ } }}>
+        <Calendar size={due ? 12 : 16} />
+        {due && <span>{relativeLabel(due)}{!picked && parsed?.dueTime ? ` ${parsed.dueTime}` : ''}</span>}
+        <input ref={dateRef} type="date" aria-label="Deadline" value={due ?? ''} onChange={e => setPicked(e.target.value || null)} />
+      </label>
+      {picked && <button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Clear deadline" onClick={() => setPicked(null)}><X size={13} /></button>}
       <PriorityButton value={parsed?.priority ?? prio} onChange={setPrio} />
     </div>
   );

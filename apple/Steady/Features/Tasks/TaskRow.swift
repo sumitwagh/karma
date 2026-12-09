@@ -14,37 +14,46 @@ struct TaskRow: View {
     private var displayDone: Bool { task.isCompleted || pendingDone }
 
     var body: some View {
-        HStack(spacing: Space.m) {
+        HStack(alignment: .top, spacing: Space.m) {
             Checkbox(isOn: displayDone,
                      tint: task.priority == .none ? Palette.accent : Palette.priority(task.priority),
                      border: task.priority == .none ? Palette.inkTertiary : Palette.priority(task.priority),
                      action: toggle)
+                .padding(.top, 1)
 
-            Text(task.title.isEmpty ? "No Title" : task.title)
-                .font(.rowTitle)
-                .foregroundStyle(displayDone || task.title.isEmpty ? Palette.inkTertiary : Palette.ink)
-                .strikethrough(displayDone, color: Palette.inkTertiary)
-                .lineLimit(1)
-                .animation(Motion.press, value: displayDone)
-                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(task.title.isEmpty ? "No Title" : task.title)
+                    .font(.rowTitle)
+                    .foregroundStyle(displayDone || task.title.isEmpty ? Palette.inkTertiary : Palette.ink)
+                    .strikethrough(displayDone, color: Palette.inkTertiary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .animation(Motion.press, value: displayDone)
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
 
-            Spacer(minLength: Space.s)
-
-            metaIcons
-            if showList {
-                Text(task.list?.name ?? "Inbox")
-                    .font(.footnote)
-                    .foregroundStyle(Palette.inkSecondary)
-                    .lineLimit(1)
+                if !task.notes.isEmpty && !displayDone {
+                    Text(task.notes.replacingOccurrences(of: "\n", with: " "))
+                        .font(.footnote)
+                        .foregroundStyle(Palette.inkSecondary)
+                        .lineLimit(1)
+                }
+                if hasMeta {
+                    metaLine
+                }
             }
-            if let due = task.dueDate {
-                Text(due.compactLabel(hasTime: task.hasTime))
-                    .font(.meta)
-                    .foregroundStyle(isOverdue ? Palette.danger : Palette.accent)
-                    .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if task.priority != .none && !displayDone {
+                Image(systemName: "flag.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Palette.priority(task.priority))
+                    .padding(.top, 4)
+                    .accessibilityLabel("\(task.priority.label) priority")
+                    .transition(.scale.combined(with: .opacity))
             }
         }
-        .padding(.vertical, 10)
+        .animation(Motion.snappy, value: task.priorityRaw)
+        .padding(.vertical, rowPadding)
         .contentShape(Rectangle())
         .draggable(task.uid.uuidString) {
             Text(task.title).font(.callout).padding(.horizontal, 10).padding(.vertical, 6)
@@ -64,24 +73,47 @@ struct TaskRow: View {
         .accessibilityAction(named: displayDone ? "Mark incomplete" : "Complete") { toggle() }
     }
 
-    @ViewBuilder private var metaIcons: some View {
+    private var rowPadding: CGFloat {
+        #if os(iOS)
+        11
+        #else
+        9
+        #endif
+    }
+
+    private var hasMeta: Bool {
+        task.dueDate != nil || showList || task.checklistProgress.total > 0 || task.reminderDate != nil || !(task.tags ?? []).isEmpty
+    }
+
+    /// Deadline first (it's what you scan for), then where it lives, then small extras.
+    private var metaLine: some View {
         let progress = task.checklistProgress
-        HStack(spacing: 5) {
-            if progress.total > 0 {
-                Text("\(progress.done)/\(progress.total)").font(.caption).monospacedDigit()
+        return HStack(spacing: Space.m) {
+            if let due = task.dueDate {
+                Label {
+                    Text(due.compactLabel(hasTime: task.hasTime)).lineLimit(1)
+                } icon: {
+                    Image(systemName: isOverdue ? "exclamationmark.circle" : "calendar")
+                }
+                .foregroundStyle(displayDone ? Palette.inkTertiary : isOverdue ? Palette.danger : Palette.accent)
             }
-            if !task.notes.isEmpty { Icon("text.alignleft", size: 11) }
-            if task.reminderDate != nil { Icon("bell", size: 11) }
-            if task.priority != .none && !displayDone {
-                Image(systemName: "flag.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Palette.priority(task.priority))
-                    .accessibilityLabel("\(task.priority.label) priority")
-                    .transition(.scale.combined(with: .opacity))
+            if showList {
+                HStack(spacing: 4) {
+                    Circle().fill(task.list.map { Color(hex: $0.colorHex) } ?? Palette.inkTertiary).frame(width: 6, height: 6)
+                    Text(task.list?.name ?? "Inbox").lineLimit(1)
+                }
+            }
+            if progress.total > 0 {
+                Label("\(progress.done)/\(progress.total)", systemImage: "checklist").monospacedDigit()
+            }
+            if task.reminderDate != nil { Image(systemName: "bell").accessibilityLabel("Reminder") }
+            if let tags = task.tags, !tags.isEmpty {
+                Text(tags.prefix(2).map { "#\($0.name)" }.joined(separator: " ")).lineLimit(1)
             }
         }
-        .animation(Motion.snappy, value: task.priorityRaw)
-        .foregroundStyle(Palette.inkTertiary)
+        .labelStyle(TightLabelStyle())
+        .font(.caption)
+        .foregroundStyle(Palette.inkSecondary)
     }
 
     private var isOverdue: Bool {
@@ -152,5 +184,15 @@ struct TaskContextMenu: View {
             if app.selectedTaskID == task.persistentModelID { app.selectedTaskID = nil }
             withMotion { context.delete(task) }
         } label: { Label("Delete", systemImage: "trash") }
+    }
+}
+
+/// Icon + text with a small gap (the default Label spacing is too wide for metadata).
+struct TightLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) {
+            configuration.icon.font(.system(size: 10, weight: .semibold))
+            configuration.title
+        }
     }
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { BarChart3, Bell, CheckSquare, Database, Info, Leaf, Paintbrush, Timer, User, Sun, Moon, MonitorSmartphone } from 'lucide-react';
+import { BarChart3, Bell, CheckSquare, Database, Info, Leaf, Lock, Paintbrush, Timer, User, Sun, Moon, MonitorSmartphone } from 'lucide-react';
+import { disableLock, enableLock, lock, useVault } from '../lib/vault';
 import { actions, useDB } from '../lib/store';
 import { play } from '../lib/sound';
 import { celebrate, toast } from '../lib/feedback';
@@ -7,14 +8,15 @@ import { MILESTONES } from '../lib/habits';
 import { KarmaAppIcon, Segmented, Stepper, Switch } from '../components/ui';
 import { StatsView } from './Stats';
 
-type Pane = 'account' | 'stats' | 'appearance' | 'sounds' | 'tasks' | 'habits' | 'focus' | 'data' | 'about';
+type Pane = 'account' | 'stats' | 'appearance' | 'sounds' | 'tasks' | 'habits' | 'manifest' | 'focus' | 'data' | 'about';
 const PANES: { id: Pane; name: string; icon: typeof User; color: string }[] = [
   { id: 'account', name: 'Account', icon: User, color: '#4772FA' },
   { id: 'stats', name: 'Statistics', icon: BarChart3, color: '#8B5CF6' },
   { id: 'appearance', name: 'Appearance', icon: Paintbrush, color: '#EC4899' },
-  { id: 'sounds', name: 'Sounds & Notifications', icon: Bell, color: '#E5484D' },
+  { id: 'sounds', name: 'Sounds & Badges', icon: Bell, color: '#E5484D' },
   { id: 'tasks', name: 'Tasks', icon: CheckSquare, color: '#4772FA' },
   { id: 'habits', name: 'Habits', icon: Leaf, color: '#22A35A' },
+  { id: 'manifest', name: 'Manifest & Privacy', icon: Lock, color: '#8B5CF6' },
   { id: 'focus', name: 'Focus', icon: Timer, color: '#F2711C' },
   { id: 'data', name: 'Data', icon: Database, color: '#64748B' },
   { id: 'about', name: 'About Karma', icon: Info, color: '#F97316' },
@@ -72,6 +74,7 @@ export function SettingsView() {
             </Row>
           </div>
           <div className="set-group">
+            <Row title="App icon badge" sub="When Karma is installed as an app: open tasks due today plus overdue"><Switch label="App icon badge" checked={s.badge} onChange={v => actions.setSettings({ badge: v })} /></Row>
             <Row title="Browser notifications" sub={notif === 'granted' ? 'On: you’ll hear when a focus session ends' : notif === 'denied' ? 'Blocked in your browser settings' : 'For focus timer alerts while Karma is in the background'}>
               {notif === 'default' && <button className="btn sm" onClick={async () => setNotif(await Notification.requestPermission())}>Allow</button>}
             </Row>
@@ -98,6 +101,7 @@ export function SettingsView() {
           <div className="set-foot">Streaks skip days a habit isn’t scheduled, so rest days never break them.</div>
         </>
       );
+      case 'manifest': return <ManifestPrivacy />;
       case 'focus': return (
         <div className="set-group">
           <Row title="Focus length" sub="minutes"><Stepper value={s.focusMinutes} min={5} max={90} step={5} onChange={v => actions.setSettings({ focusMinutes: v })} /></Row>
@@ -173,3 +177,48 @@ export function SettingsView() {
 }
 
 export { Sun, Moon, MonitorSmartphone };
+
+function ManifestPrivacy() {
+  const s = useDB(d => d.settings);
+  const vault = useVault();
+  const [pin, setPin] = useState('');
+  const [pin2, setPin2] = useState('');
+  const [busy, setBusy] = useState(false);
+  const valid = /^\d{4,12}$/.test(pin) && pin === pin2;
+  if (s.manifestLock && vault.locked) {
+    return <div className="set-foot">Manifest is locked. Open Manifest and enter your PIN to change these settings.</div>;
+  }
+  return (
+    <>
+      {!s.manifestLock ? (
+        <>
+          <div className="set-group">
+            <Row title="PIN" sub="4–12 digits"><input className="field" style={{ width: 150 }} type="password" inputMode="numeric" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} aria-label="New PIN" /></Row>
+            <Row title="Confirm PIN"><input className="field" style={{ width: 150 }} type="password" inputMode="numeric" value={pin2} onChange={e => setPin2(e.target.value.replace(/\D/g, ''))} aria-label="Confirm PIN" /></Row>
+            <Row title="Lock Manifest">
+              <button className="btn sm primary" disabled={!valid || busy} style={{ opacity: valid ? 1 : 0.4 }}
+                onClick={async () => { setBusy(true); await enableLock(pin); setBusy(false); setPin(''); setPin2(''); toast('Manifest is now protected'); }}>Turn on</button>
+            </Row>
+          </div>
+          <div className="set-foot">With the lock on, your goals, notes and affirmations are encrypted in this browser with a key made from your PIN, so they can’t be read without it, not even from the browser’s storage. If you forget the PIN they can’t be recovered.</div>
+        </>
+      ) : (
+        <>
+          <div className="set-group">
+            <Row title="Lock automatically">
+              <select className="field" style={{ width: 190 }} value={s.manifestAutoLock} onChange={e => actions.setSettings({ manifestAutoLock: Number(e.target.value) })}>
+                <option value={0}>When I leave the tab</option>
+                <option value={1}>After 1 minute idle</option>
+                <option value={5}>After 5 minutes idle</option>
+                <option value={15}>After 15 minutes idle</option>
+              </select>
+            </Row>
+            <Row title="Lock now"><button className="btn sm" onClick={() => lock()}>Lock</button></Row>
+            <Row title="Turn off lock" sub="Stores your goals unencrypted again"><button className="btn sm danger" onClick={() => { if (confirm('Turn off the Manifest lock?')) disableLock(); }}>Turn off</button></Row>
+          </div>
+          <div className="set-foot">Locked goals are encrypted with AES-GCM. Pinned goals disappear from Today while Manifest is locked.</div>
+        </>
+      )}
+    </>
+  );
+}

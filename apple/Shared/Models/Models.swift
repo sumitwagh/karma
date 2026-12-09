@@ -423,5 +423,6 @@ enum SteadySchema {
     static let models: [any PersistentModel.Type] = [
         TaskList.self, ListSection.self, Tag.self, TaskItem.self, ChecklistItem.self,
         Habit.self, HabitLog.self, FocusSession.self, Countdown.self,
+        Manifestation.self, ManifestMilestone.self, ManifestEntry.self, ManifestNote.self,
     ]
 }

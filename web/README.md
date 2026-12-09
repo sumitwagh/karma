@@ -1,16 +1,32 @@
-# Karma — Web
+# React + TypeScript + Vite
 
-Responsive web version of Karma (desktop, tablet and mobile).
+This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
-- **Tasks**: Inbox, Today, Upcoming, Anytime, Someday, Logbook and custom lists; priority (TickTick-style flag picker); natural-language quick add (`call mom tomorrow 6pm !high #family`); checklist, notes, tags, due date & time.
-- **Habits**: daily / specific days / weekly, amount goals, goal days, start & end dates, calendar history with back-fill and notes, current & longest streaks, milestone badges.
-- **Calendar**: month grid with tasks and habit check-ins; day agenda.
-- **Focus**: Pomodoro timer with breaks, linked task, browser notifications.
-- **Statistics**: Karma score, completion curve & rate, habit consistency, 16-week heatmap, focus minutes.
-- **Settings**: theme, week start, sounds & celebrations, task / habit / focus preferences, export / import / reset.
+Currently, two official plugins are available:
 
-Keyboard: `1`–`5` switch views, `,` settings, `n` new task, `Esc` closes panels.
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-```bash
-npm install && npm run dev
+## React Compiler
+
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+
+## Expanding the Oxlint configuration
+
+If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+
+```json
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "options": {
+    "typeAware": true
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  }
+}
 ```
+
+See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.

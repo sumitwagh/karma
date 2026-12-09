@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { DB, Habit, Task, Settings } from './types';
+import type { DB, Habit, Task, Settings, Manifestation } from './types';
 import { addDays, dkey, today, uid } from './dates';
 
 const KEY = 'karma.db.v1';
@@ -8,6 +8,7 @@ export const defaultSettings: Settings = {
   theme: 'system', sound: true, celebrations: true, milestones: true,
   focusMinutes: 25, shortBreak: 5, longBreak: 15, longBreakEvery: 4, autoStartBreaks: false,
   taskSort: 'date', weekStartsOn: 1, name: '', onboarded: false,
+  badge: true, manifestLock: false, manifestAutoLock: 1,
 };
 
 export function newTask(p: Partial<Task> = {}): Task {
@@ -25,6 +26,36 @@ export function newHabit(p: Partial<Habit> = {}): Habit {
     startDate: dkey(today()), endDate: null, goalDays: 0, archived: false,
     createdAt: new Date().toISOString(), achievedAt: null, order: Date.now(), logs: {}, notes: {}, ...p,
   };
+}
+
+export function newManifestation(p: Partial<Manifestation> = {}): Manifestation {
+  return {
+    id: uid(), title: '', details: '', category: 'growth', tracking: 'amount', status: 'inProgress', target: 10, baseline: 0, unit: '',
+    startDate: dkey(today()), deadline: dkey(addDays(today(), 30)), affirmation: '', milestones: [], logs: [], notes: [],
+    createdAt: new Date().toISOString(), completedAt: null, celebrated: 0, order: Date.now(), ...p,
+  };
+}
+
+export function sampleManifestations(): Manifestation[] {
+  const t = today();
+  const at = (n: number) => { const d = addDays(t, n); d.setHours(10); return d.toISOString(); };
+  const k = (n: number) => dkey(addDays(t, n));
+  const books = ['Atomic Habits', 'Deep Work', 'The Psychology of Money', 'Ikigai', 'Show Your Work!', 'Make Time', 'Essentialism', 'The Gita for Daily Living', 'Range', 'Four Thousand Weeks'];
+  return [
+    newManifestation({ title: 'Lose 20 kg', category: 'fitness', tracking: 'amount', target: 20, unit: 'kg', startDate: k(-34), deadline: k(56), order: 1,
+      affirmation: 'My body gets stronger with every choice I make.',
+      logs: ([[-33, 1.2], [-26, 0.8], [-19, 1.5], [-12, 0.9], [-5, 1.1], [-2, 0.6], [-1, 0.4], [0, 0.5]] as const).map(([n, a]) => ({ id: uid(), date: at(n), amount: a, note: '' })) }),
+    newManifestation({ title: 'Read 10 books', category: 'learning', tracking: 'milestones', target: 10, unit: 'books', startDate: k(-21), deadline: k(39), order: 2,
+      affirmation: 'I am a reader. I make time for what feeds my mind.',
+      milestones: books.map((b, i) => ({ id: uid(), title: b, done: i < 4, doneAt: i < 4 ? at(-18 + i * 5) : null })) }),
+    newManifestation({ title: 'Meditate every day for 30 days', category: 'growth', tracking: 'days', target: 30, unit: 'days', startDate: k(-11), deadline: k(19), order: 3,
+      affirmation: 'I return to my breath. I am calm and present.',
+      logs: [-11, -10, -9, -7, -6, -5, -4, -3, -2, -1].map(n => ({ id: uid(), date: at(n), amount: 1, note: '' })),
+      notes: [{ id: uid(), text: 'A calmer mind makes me kinder at home and sharper at work.', kind: 'reason', createdAt: at(-11) }] }),
+    newManifestation({ title: 'Launch my portfolio', category: 'career', tracking: 'milestones', target: 5, startDate: k(-5), deadline: k(40), order: 4,
+      affirmation: 'My work deserves to be seen.',
+      milestones: ['Pick 3 case studies', 'Write the stories', 'Design the site', 'Build it', 'Launch and share'].map((m, i) => ({ id: uid(), title: m, done: i === 0, doneAt: i === 0 ? at(-2) : null })) }),
+  ];
 }
 
 function seed(): DB {
@@ -63,6 +94,7 @@ function seed(): DB {
       { id: uid(), startedAt: addDays(t, -2).toISOString(), minutes: 25, kind: 'focus', completed: true, taskId: null },
     ],
     countdowns: [],
+    manifestations: sampleManifestations(),
     settings: { ...defaultSettings },
   };
 }
@@ -75,6 +107,9 @@ function load(): DB {
       db.settings = { ...defaultSettings, ...db.settings };
       db.countdowns ??= [];
       db.lists ??= [];
+      db.manifestations ??= [];
+      // Locked: goals live only in the encrypted vault until unlocked.
+      if (db.settings.manifestLock) db.manifestations = [];
       return db;
     }
   } catch { /* fall through to seed */ }
@@ -84,8 +119,14 @@ function load(): DB {
 let db: DB = load();
 const listeners = new Set<() => void>();
 
+let persistHook: ((d: DB) => void) | null = null;
+export function setPersistHook(fn: (d: DB) => void) { persistHook = fn; }
+
 function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage full or blocked */ }
+  // With the Manifest lock on, goals are never stored in plain text (see vault.ts).
+  const out = db.settings.manifestLock ? { ...db, manifestations: [] } : db;
+  try { localStorage.setItem(KEY, JSON.stringify(out)); } catch { /* storage full or blocked */ }
+  persistHook?.(db);
 }
 
 export function getDB(): DB { return db; }
@@ -107,7 +148,12 @@ export function useDB<T>(select: (d: DB) => T): T {
 // Keep tabs in sync.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', e => {
-    if (e.key === KEY && e.newValue) { db = JSON.parse(e.newValue); listeners.forEach(l => l()); }
+    if (e.key === KEY && e.newValue) {
+      const next = JSON.parse(e.newValue) as DB;
+      // Another tab never sees decrypted goals; keep ours if we're unlocked.
+      db = { ...next, manifestations: next.settings.manifestLock ? db.manifestations : (next.manifestations ?? []) };
+      listeners.forEach(l => l());
+    }
   });
 }
 
@@ -155,13 +201,20 @@ export const actions = {
     update(d => ({ ...d, countdowns: [...d.countdowns, { id: uid(), title, date, color }] }));
   },
   deleteCountdown(id: string) { update(d => ({ ...d, countdowns: d.countdowns.filter(c => c.id !== id) })); },
+  saveManifest(m: Manifestation) {
+    update(d => ({ ...d, manifestations: d.manifestations.some(x => x.id === m.id) ? d.manifestations.map(x => x.id === m.id ? m : x) : [...d.manifestations, m] }));
+  },
+  patchManifest(id: string, fn: (m: Manifestation) => Manifestation) {
+    update(d => ({ ...d, manifestations: d.manifestations.map(m => m.id === id ? fn(m) : m) }));
+  },
+  deleteManifest(id: string) { update(d => ({ ...d, manifestations: d.manifestations.filter(m => m.id !== id) })); },
   setSettings(p: Partial<Settings>) { update(d => ({ ...d, settings: { ...d.settings, ...p } })); },
-  resetAll() { update(() => ({ ...seed(), tasks: [], habits: [], focus: [], lists: [], settings: { ...db.settings } })); },
+  resetAll() { update(() => ({ ...seed(), tasks: [], habits: [], focus: [], lists: [], manifestations: [], settings: { ...db.settings } })); },
   loadSample() { update(d => { const s = seed(); return { ...s, settings: d.settings }; }); },
   exportJSON(): string { return JSON.stringify(db, null, 2); },
   importJSON(text: string) {
     const next = JSON.parse(text) as DB;
     if (!Array.isArray(next.tasks) || !Array.isArray(next.habits)) throw new Error('Not a Karma backup');
-    update(() => ({ ...next, settings: { ...defaultSettings, ...next.settings } }));
+    update(d => ({ ...next, manifestations: next.manifestations ?? [], settings: { ...defaultSettings, ...next.settings, manifestLock: d.settings.manifestLock } }));
   },
 };

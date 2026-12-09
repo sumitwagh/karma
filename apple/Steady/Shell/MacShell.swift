@@ -16,6 +16,7 @@ struct MacShell: View {
                 case .tasks: TasksWorkspace()
                 case .calendar: CalendarScreen()
                 case .habits: HabitsScreen()
+                case .manifest: ManifestScreen()
                 case .focus: FocusScreen()
                 case .matrix: MatrixScreen()
                 case .countdown: CountdownScreen()
@@ -226,14 +227,8 @@ struct QuickAddSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var app
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            QuickAddField(context: target, placeholder: "New task", autofocus: true)
-            Text("Try “Review deck tomorrow 3pm !high #Work”. Return to add, Esc to close.")
-                .font(.caption).foregroundStyle(Palette.inkSecondary)
-        }
-        .padding(Space.l)
-        .frame(width: 480)
-        .onExitCommand { dismiss() }
+        NewTaskSheet(target: target)
+            .onExitCommand { dismiss() }
     }
     private var target: QuickAddField.Target {
         switch app.selection {

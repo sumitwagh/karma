@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { BarChart3, Calendar, CheckSquare, Leaf, Plus, Settings as Gear, Timer, X } from 'lucide-react';
+import { BarChart3, Calendar, CheckSquare, Leaf, Plus, Settings as Gear, Sparkles, Timer, X } from 'lucide-react';
 import { actions, useDB } from './lib/store';
 import { play } from './lib/sound';
 import { KarmaAppIcon, KarmaMark } from './components/ui';
@@ -9,23 +9,26 @@ import { HabitsView } from './views/Habits';
 import { CalendarView } from './views/Calendar';
 import { FocusView, fmtTime, useTimer } from './views/Focus';
 import { MEANING, SHLOKA, TAGLINE } from './lib/brand';
+const ManifestView = lazy(() => import('./views/Manifest').then(m => ({ default: m.ManifestView })));
+import './lib/vault';
 const StatsView = lazy(() => import('./views/Stats').then(m => ({ default: m.StatsView })));
 const SettingsView = lazy(() => import('./views/Settings').then(m => ({ default: m.SettingsView })));
 
-type View = 'tasks' | 'calendar' | 'habits' | 'focus' | 'stats' | 'settings';
+type View = 'tasks' | 'calendar' | 'habits' | 'manifest' | 'focus' | 'stats' | 'settings';
 const NAV: { id: View; name: string; icon: typeof CheckSquare }[] = [
   { id: 'tasks', name: 'Tasks', icon: CheckSquare },
   { id: 'calendar', name: 'Calendar', icon: Calendar },
   { id: 'habits', name: 'Habits', icon: Leaf },
+  { id: 'manifest', name: 'Manifest', icon: Sparkles },
   { id: 'focus', name: 'Focus', icon: Timer },
   { id: 'stats', name: 'Statistics', icon: BarChart3 },
 ];
 
-function readHash(): { view: View; sel: ListSel } {
+function readHash(): { view: View; sel: ListSel; manifest: string | null } {
   const [, v, a, b] = location.hash.split('/');
   const view = (NAV.some(n => n.id === v) || v === 'settings' ? v : 'tasks') as View;
   const sel: ListSel = a === 'list' && b ? { kind: 'list', id: b } : { kind: 'smart', id: (SMART.some(s => s.id === a) ? a : 'today') as never };
-  return { view, sel };
+  return { view, sel, manifest: view === 'manifest' && a ? a : null };
 }
 
 function useTheme() {
@@ -50,29 +53,48 @@ export default function App() {
   const [sel, setSel] = useState<ListSel>(initial.sel);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [habitId, setHabitId] = useState<string | null>(null);
+  const [manifestId, setManifestId] = useState<string | null>(initial.manifest);
+  const tasks = useDB(d => d.tasks);
+  const badgeOn = useDB(d => d.settings.badge);
+
+  // App-icon badge for the installed web app (Chrome/Edge/Safari PWAs): today + overdue.
+  useEffect(() => {
+    const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    if (!nav.setAppBadge) return;
+    const tk = new Date().toISOString().slice(0, 10);
+    const n = badgeOn ? tasks.filter(t => !t.completedAt && t.dueDate && t.dueDate <= tk).length : 0;
+    (n > 0 ? nav.setAppBadge(n) : nav.clearAppBadge?.())?.catch(() => {});
+  }, [tasks, badgeOn]);
+
+  // Widget links (#/manifest/<id>) and back/forward.
+  useEffect(() => {
+    const onHash = () => { const h = readHash(); if (h.view === 'manifest') { setView('manifest'); setManifestId(h.manifest); } };
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
   const onboarded = useDB(d => d.settings.onboarded);
   const timer = useTimer();
 
   useEffect(() => {
-    const h = view === 'tasks' ? `#/tasks/${sel.kind === 'list' ? `list/${sel.id}` : sel.id}` : `#/${view}`;
+    const h = view === 'tasks' ? `#/tasks/${sel.kind === 'list' ? `list/${sel.id}` : sel.id}` : view === 'manifest' && manifestId ? `#/manifest/${manifestId}` : `#/${view}`;
     if (location.hash !== h) history.replaceState(null, '', h);
-  }, [view, sel]);
+  }, [view, sel, manifestId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, [contenteditable]')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const map: Record<string, View> = { '1': 'tasks', '2': 'calendar', '3': 'habits', '4': 'focus', '5': 'stats', ',': 'settings' };
+      const map: Record<string, View> = { '1': 'tasks', '2': 'calendar', '3': 'habits', '4': 'manifest', '5': 'focus', '6': 'stats', ',': 'settings' };
       if (map[e.key]) { go(map[e.key]); e.preventDefault(); }
       if (e.key === 'n' && view === 'tasks') { (document.querySelector('.quick-add input') as HTMLInputElement | null)?.focus(); e.preventDefault(); }
-      if (e.key === 'Escape') { setTaskId(null); setHabitId(null); }
+      if (e.key === 'Escape') { setTaskId(null); setHabitId(null); setManifestId(null); }
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   });
 
-  const go = (v: View) => { setView(v); setTaskId(null); setHabitId(null); play('tap'); };
+  const go = (v: View) => { setView(v); setTaskId(null); setHabitId(null); setManifestId(null); play('tap'); };
 
   return (
     <div className="app">
@@ -107,6 +129,7 @@ export default function App() {
           </>
         )}
         {view === 'habits' && <HabitsView selectedId={habitId} onSelect={setHabitId} />}
+        {view === 'manifest' && <Suspense fallback={<div className="pane" />}><ManifestView selectedId={manifestId} onSelect={setManifestId} /></Suspense>}
         {view === 'focus' && <div className="pane"><FocusView /></div>}
         <Suspense fallback={<div className="pane" />}>
           {view === 'stats' && <div className="pane"><StatsView /></div>}

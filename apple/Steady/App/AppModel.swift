@@ -1,15 +1,17 @@
 import SwiftUI
 import SwiftData
+import CoreData
 import Observation
 
 enum Tool: String, CaseIterable, Identifiable, Hashable {
-    case tasks, calendar, habits, focus, matrix, countdown, stats
+    case tasks, calendar, habits, manifest, focus, matrix, countdown, stats
     var id: String { rawValue }
     var title: String {
         switch self {
         case .tasks: "Tasks"
         case .calendar: "Calendar"
         case .habits: "Habits"
+        case .manifest: "Manifest"
         case .focus: "Focus"
         case .matrix: "Matrix"
         case .countdown: "Countdown"
@@ -21,6 +23,7 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
         case .tasks: "checkmark.square.fill"
         case .calendar: "calendar"
         case .habits: "leaf.fill"
+        case .manifest: "sparkles"
         case .focus: "timer"
         case .matrix: "square.grid.2x2.fill"
         case .countdown: "hourglass"
@@ -73,6 +76,8 @@ enum Celebration: Equatable {
     case accountCreated, onboardingComplete, habitsAllDone, focusComplete
     case streakMilestone(Int)
     case goalAchieved(String)
+    case manifestProgress(Int, String)
+    case manifestAchieved(String)
 
     var title: String {
         switch self {
@@ -82,6 +87,8 @@ enum Celebration: Equatable {
         case .focusComplete: "Focus session complete"
         case .streakMilestone(let n): "\(n)-day streak"
         case .goalAchieved(let name): "Goal achieved: \(name)"
+        case .manifestProgress(let pct, _): "\(pct)% of the way"
+        case .manifestAchieved(let name): "Manifested: \(name)"
         }
     }
     /// One calm line in the KARMA voice: celebrate the action, not the outcome.
@@ -91,6 +98,8 @@ enum Celebration: Equatable {
         case .streakMilestone: "Keep acting. Let the results come."
         case .goalAchieved: "The doing was the reward."
         case .focusComplete: "Well spent. Take a breath."
+        case .manifestProgress(_, let name): "\(name). Keep taking the next step."
+        case .manifestAchieved: "You did the work. Let it land."
         default: nil
         }
     }
@@ -102,11 +111,13 @@ enum Celebration: Equatable {
         case .focusComplete: "checkmark"
         case .streakMilestone: "flame.fill"
         case .goalAchieved: "trophy.fill"
+        case .manifestProgress: "sparkles"
+        case .manifestAchieved: "sparkles"
         }
     }
     var isBig: Bool {
         switch self {
-        case .streakMilestone, .goalAchieved, .habitsAllDone: true
+        case .streakMilestone, .goalAchieved, .habitsAllDone, .manifestProgress, .manifestAchieved: true
         default: false
         }
     }
@@ -127,6 +138,7 @@ final class AppModel {
     let focus = FocusEngine()
     let sync = SyncMonitor()
     let auth = AuthService()
+    let vault = ManifestVault()
 
     var hasOnboarded: Bool {
         didSet { UserDefaults.standard.set(hasOnboarded, forKey: "app.hasOnboarded") }
@@ -159,6 +171,37 @@ final class AppModel {
         focus.attach(context: context, app: self)
         sync.start()
         auth.refreshCredentialState()
+        badgeContext = context
+        AppBadge.refresh(context)
+        // Keep the icon badge in step with local edits, iCloud imports and the date rolling over.
+        let names: [Notification.Name] = [ModelContext.didSave, .NSPersistentStoreRemoteChange, .NSCalendarDayChanged,
+                                          Notification.Name("karma.badge.refresh")]
+        for name in names {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.refreshBadgeSoon() }
+            }
+        }
+    }
+
+    private var badgeContext: ModelContext?
+    private var badgeTask: Task<Void, Never>?
+
+    func scenePhaseChanged(_ phase: ScenePhase) {
+        switch phase {
+        case .active: refreshBadgeSoon(); vault.appBecameActive()
+        case .background: refreshBadgeSoon(); vault.appMovedToBackground()
+        default: break
+        }
+    }
+
+    /// Debounced so a burst of saves (or a big iCloud import) updates the badge once.
+    func refreshBadgeSoon() {
+        badgeTask?.cancel()
+        badgeTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, let ctx = badgeContext else { return }
+            AppBadge.refresh(ctx)
+        }
     }
 
     func go(to tool: Tool) {

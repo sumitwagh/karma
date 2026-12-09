@@ -28,6 +28,7 @@ struct ToggleTaskIntent: AppIntent {
             task.setCompleted(!task.isCompleted)
             try context.save()
         }
+        AppBadge.refresh(context)
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetKinds.today)
         return .result()
     }
@@ -185,5 +186,6 @@ enum WidgetKinds {
     static let habits = "SteadyHabitsWidget"
     static let focus = "SteadyFocusWidget"
     static let countdown = "SteadyCountdownWidget"
+    static let manifest = "KarmaManifestWidget"
 }
 

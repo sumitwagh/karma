@@ -4,6 +4,7 @@ import SwiftData
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @AppStorage("appearance") private var appearance = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -23,6 +24,13 @@ struct RootView: View {
         .appAppearance(appearance)
         .sheet(isPresented: Binding(get: { app.newListPresented }, set: { app.newListPresented = $0 })) {
             ListEditorSheet()
+        }
+        .onOpenURL { url in
+            // karma://manifest/<id> from the Manifest widget.
+            if url.host() == "manifest" { app.go(to: .manifest) }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            app.scenePhaseChanged(phase)
         }
     }
 }

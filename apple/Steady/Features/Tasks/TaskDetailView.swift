@@ -358,6 +358,8 @@ enum ReminderScheduler {
         center.removePendingNotificationRequests(withIdentifiers: [id])
         guard let date = task.reminderDate, date > .now, !task.isCompleted else { return }
         let title = task.title
+        // Badge the notification with what will be due that day, so the icon is right even if Karma isn't opened.
+        let badge = AppBadge.isEnabled ? AppBadge.count(in: task.modelContext ?? IntentStore.container.mainContext, on: date) : 0
         let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         Task {
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
@@ -365,6 +367,7 @@ enum ReminderScheduler {
             content.title = title
             content.body = "Reminder from Karma"
             content.sound = .default
+            content.badge = AppBadge.isEnabled ? NSNumber(value: max(badge, 1)) : nil
             let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
         }

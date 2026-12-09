@@ -9,6 +9,7 @@ struct SteadyWidgetsBundle: WidgetBundle {
         HabitsWidget()
         FocusWidget()
         CountdownWidget()
+        ManifestWidget()
         #if os(iOS)
         FocusLiveActivity()
         #endif

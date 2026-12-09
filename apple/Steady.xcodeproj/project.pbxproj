@@ -35,7 +35,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		5D0000000000000000000001 /* Steady.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Steady.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5D0000000000000000000001 /* Karma.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Karma.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5D0000000000000000000002 /* SteadyWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SteadyWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5D0000000000000000000024 /* Steady.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Steady.entitlements; sourceTree = "<group>"; };
 		5D0000000000000000000025 /* SteadyWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SteadyWidgets.entitlements; sourceTree = "<group>"; };
@@ -96,7 +96,7 @@
 		5D0000000000000000000007 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				5D0000000000000000000001 /* Steady.app */,
+				5D0000000000000000000001 /* Karma.app */,
 				5D0000000000000000000002 /* SteadyWidgetsExtension.appex */,
 			);
 			name = Products;
@@ -127,7 +127,7 @@
 			packageProductDependencies = (
 			);
 			productName = Steady;
-			productReference = 5D0000000000000000000001 /* Steady.app */;
+			productReference = 5D0000000000000000000001 /* Karma.app */;
 			productType = "com.apple.product-type.application";
 		};
 		5D000000000000000000000A /* SteadyWidgetsExtension */ = {
@@ -311,6 +311,7 @@
 				INFOPLIST_FILE = "Config/Steady-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Karma;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Karma uses Face ID to keep your manifestations private.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Karma shows your calendar events next to your tasks. Events are read-only.";
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
@@ -334,7 +335,8 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sumitwagh.steady;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = Steady;
+				PRODUCT_NAME = Karma;
 				SDKROOT = auto;
 				STEADY_DEBUG_ROUTE = "";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -364,6 +366,7 @@
 				INFOPLIST_FILE = "Config/Steady-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Karma;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Karma uses Face ID to keep your manifestations private.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Karma shows your calendar events next to your tasks. Events are read-only.";
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
@@ -387,7 +390,8 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sumitwagh.steady;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = Steady;
+				PRODUCT_NAME = Karma;
 				SDKROOT = auto;
 				STEADY_DEBUG_ROUTE = "";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";

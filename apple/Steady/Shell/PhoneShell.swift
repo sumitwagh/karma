@@ -3,7 +3,7 @@ import SwiftUI
 import SwiftData
 
 enum PhoneTab: Hashable {
-    case tasks, calendar, habits, focus, more
+    case tasks, calendar, habits, manifest, more
 }
 
 /// iPhone: the system tab bar (native feel, native performance, liquid transitions for free).
@@ -27,14 +27,15 @@ struct PhoneShell: View {
             Tab("Habits", systemImage: "leaf.fill", value: PhoneTab.habits) {
                 NavigationStack { HabitsScreen() }
             }
-            Tab("Focus", systemImage: "timer", value: PhoneTab.focus) {
-                NavigationStack { FocusScreen() }
+            Tab("Manifest", systemImage: "sparkles", value: PhoneTab.manifest) {
+                ManifestScreen()
             }
             Tab("More", systemImage: "ellipsis.circle", value: PhoneTab.more) {
                 NavigationStack(path: $morePath) {
                     MoreScreen()
                         .navigationDestination(for: Tool.self) { tool in
                             switch tool {
+                            case .focus: FocusScreen()
                             case .matrix: MatrixScreen()
                             case .countdown: CountdownScreen()
                             case .stats: StatisticsView()
@@ -55,8 +56,8 @@ struct PhoneShell: View {
             case .tasks: tab = .tasks
             case .calendar: tab = .calendar
             case .habits: tab = .habits
-            case .focus: tab = .focus
-            case .matrix, .countdown, .stats: tab = .more; morePath = [app.tool]
+            case .manifest: tab = .manifest
+            case .focus, .matrix, .countdown, .stats: tab = .more; morePath = [app.tool]
             }
     }
 }
@@ -123,15 +124,10 @@ struct PhoneHome: View {
             .padding(Space.xl)
             .accessibilityLabel("New task")
         }
-        .sheet(isPresented: $adding) {
-            VStack(alignment: .leading, spacing: Space.s) {
-                QuickAddField(context: .inbox, placeholder: "What would you like to do?", autofocus: true)
-                Text("Try “Call Sam tomorrow 9am !high”").font(.caption).foregroundStyle(Palette.inkSecondary)
-            }
-            .padding(Space.l)
-            .presentationDetents([.height(120)])
-            .presentationDragIndicator(.visible)
-        }
+        .sheet(isPresented: $adding) { NewTaskSheet() }
+        #if DEBUG
+        .onAppear { if app.debugRoute == "tasks-new" { adding = true } }
+        #endif
     }
 
     private func row(icon: String, tint: Color, title: String, count: Int) -> some View {
@@ -157,6 +153,7 @@ struct MoreScreen: View {
     var body: some View {
         List {
             Section {
+                NavigationLink(value: Tool.focus) { Label("Focus", systemImage: "timer") }
                 NavigationLink(value: Tool.stats) { Label("Statistics", systemImage: "chart.bar.xaxis") }
                 NavigationLink(value: Tool.matrix) { Label("Eisenhower Matrix", systemImage: "square.grid.2x2.fill") }
                 NavigationLink(value: Tool.countdown) { Label("Countdown", systemImage: "hourglass") }

@@ -69,6 +69,14 @@ struct CalendarScreen: View {
     private var scheduled: [TaskItem] { allTasks.filter { $0.dueDate != nil } }
 
     var body: some View {
+        #if os(iOS)
+        PhoneCalendarView()
+        #else
+        macBody
+        #endif
+    }
+
+    private var macBody: some View {
         VStack(spacing: 0) {
             #if os(macOS)
             header
@@ -293,8 +301,14 @@ struct CalendarScreen: View {
             .background(targeted ? Palette.accent.opacity(0.1) : (isToday ? Palette.accent.opacity(0.04) : .clear))
             .overlay(alignment: .trailing) { Rectangle().fill(Palette.hairline).frame(width: 1) }
             .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+            .overlay {
+                if cal.isDate(day, inSameDayAs: anchor) && !isToday {
+                    Rectangle().strokeBorder(Palette.accent.opacity(0.6), lineWidth: 1.5)
+                }
+            }
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { withMotion { anchor = day; mode = .day } }
+            .simultaneousGesture(TapGesture().onEnded { withMotion(Motion.snappy) { anchor = day } })
         }
     }
 
