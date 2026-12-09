@@ -92,7 +92,7 @@ struct ManifestDetailView: View {
                         Text("complete").font(.caption2).foregroundStyle(Palette.inkSecondary)
                     }
                 }
-                .frame(width: 128, height: 128)
+                .frame(width: 112, height: 112)
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text(ManifestMath.progressText(m)).font(.headline).monospacedDigit()
                     if let deadline = m.deadline {
@@ -118,7 +118,7 @@ struct ManifestDetailView: View {
             Button {
                 ManifestActions.toggleDay(m, context: context, app: app)
             } label: {
-                Label(done ? "Done today" : "Check in today", systemImage: done ? "checkmark.circle.fill" : "circle")
+                Label(done ? "Done" : "Check in", systemImage: done ? "checkmark.circle.fill" : "circle")
                     .font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(height: 36)
             }
             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(done ? Palette.success : tint)
@@ -130,7 +130,7 @@ struct ManifestDetailView: View {
         case .milestones:
             if let next = m.sortedMilestones.first(where: { !$0.isDone }) {
                 Button { ManifestActions.toggleMilestone(next, context: context, app: app) } label: {
-                    Label("Done: \(next.title)", systemImage: "checkmark").lineLimit(1)
+                    Label(next.title, systemImage: "checkmark").lineLimit(1)
                         .font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(height: 36)
                 }
                 .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(tint)
