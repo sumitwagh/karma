@@ -8,8 +8,8 @@ CURRENT_PROJECT_VERSION = 1
 // Cloud backend (Supabase). Both values are public by design: the publishable key only
 // allows what Row Level Security permits. Never put a service-role key here.
 // The project ref is the subdomain of https://<ref>.supabase.co ("//" can't appear in xcconfig).
-SUPABASE_PROJECT_REF =
-SUPABASE_PUBLISHABLE_KEY =
+SUPABASE_PROJECT_REF = pycllbdahkzwbkfyfzvy
+SUPABASE_PUBLISHABLE_KEY = sb_publishable_2NPOCbakQ9jMNK2HGaVLqA_SH-F8qqn
 
 // Host of the Karma website (account emails, privacy policy, terms, support).
 KARMA_WEB_HOST = karma-seven-pink.vercel.app
