@@ -237,7 +237,7 @@ struct ManifestDashboard: View {
         let achieved = all.filter { $0.status == .completed }.count
         return HStack(spacing: Space.m) {
             SummaryTile(value: "\(active.count)", label: "Active", icon: "sparkles", tint: Palette.accent)
-            SummaryTile(value: "\(Int(avg * 100))%", label: "Avg. progress", icon: "chart.pie.fill", tint: Color(hex: "8B5CF6"))
+            SummaryTile(value: "\(Int(avg * 100))%", label: "Avg. progress", icon: "chart.pie.fill", tint: Color(hex: "7E5BA6"))
             SummaryTile(value: "\(best)", label: "Best streak", icon: "flame.fill", tint: Palette.flame)
             SummaryTile(value: "\(achieved)", label: "Achieved", icon: "checkmark.seal.fill", tint: Palette.success)
         }

@@ -34,14 +34,17 @@ struct BoardView: View {
     }
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: Space.l) {
-                ForEach(columns) { column in
-                    columnView(column)
+        GeometryReader { geo in
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: Space.l) {
+                    ForEach(columns) { column in
+                        columnView(column)
+                    }
+                    addColumnButton
                 }
-                addColumnButton
+                .padding(Space.xl)
+                .frame(minHeight: geo.size.height, alignment: .top)
             }
-            .padding(Space.xl)
         }
         .background(Palette.background)
         .sensoryFeedback(.selection, trigger: targeted)

@@ -2,16 +2,16 @@ import type { Manifestation, ManifestCategory, ManifestTracking } from './types'
 import { addDays, diffDays, dkey, parseKey, today } from './dates';
 
 export const CATEGORIES: { id: ManifestCategory; name: string; emoji: string; color: string }[] = [
-  { id: 'fitness', name: 'Fitness', emoji: '🏃', color: '#F2711C' },
-  { id: 'health', name: 'Health', emoji: '❤️', color: '#E5484D' },
-  { id: 'learning', name: 'Learning', emoji: '📚', color: '#4772FA' },
-  { id: 'career', name: 'Career', emoji: '💼', color: '#6366F1' },
-  { id: 'finance', name: 'Finance', emoji: '💰', color: '#22A35A' },
-  { id: 'growth', name: 'Personal Growth', emoji: '🌱', color: '#8B5CF6' },
-  { id: 'lifestyle', name: 'Lifestyle', emoji: '☀️', color: '#F5A524' },
-  { id: 'relationships', name: 'Relationships', emoji: '🤝', color: '#EC4899' },
-  { id: 'creativity', name: 'Creativity', emoji: '🎨', color: '#0EA5E9' },
-  { id: 'other', name: 'Other', emoji: '✨', color: '#64748B' },
+  { id: 'fitness', name: 'Fitness', emoji: '🏃', color: '#D9662A' },
+  { id: 'health', name: 'Health', emoji: '❤️', color: '#C2412D' },
+  { id: 'learning', name: 'Learning', emoji: '📚', color: '#2F7FA6' },
+  { id: 'career', name: 'Career', emoji: '💼', color: '#623619' },
+  { id: 'finance', name: 'Finance', emoji: '💰', color: '#2F8F5B' },
+  { id: 'growth', name: 'Personal Growth', emoji: '🌱', color: '#4A6B12' },
+  { id: 'lifestyle', name: 'Lifestyle', emoji: '☀️', color: '#C9912A' },
+  { id: 'relationships', name: 'Relationships', emoji: '🤝', color: '#C75B8A' },
+  { id: 'creativity', name: 'Creativity', emoji: '🎨', color: '#2F7FA6' },
+  { id: 'other', name: 'Other', emoji: '✨', color: '#6B6455' },
 ];
 export const cat = (id: ManifestCategory) => CATEGORIES.find(c => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1];
 

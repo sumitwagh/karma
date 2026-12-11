@@ -10,16 +10,16 @@ import { StatsView } from './Stats';
 
 type Pane = 'account' | 'stats' | 'appearance' | 'sounds' | 'tasks' | 'habits' | 'manifest' | 'focus' | 'data' | 'about';
 const PANES: { id: Pane; name: string; icon: typeof User; color: string }[] = [
-  { id: 'account', name: 'Account', icon: User, color: '#4772FA' },
-  { id: 'stats', name: 'Statistics', icon: BarChart3, color: '#8B5CF6' },
-  { id: 'appearance', name: 'Appearance', icon: Paintbrush, color: '#EC4899' },
-  { id: 'sounds', name: 'Sounds & Badges', icon: Bell, color: '#E5484D' },
-  { id: 'tasks', name: 'Tasks', icon: CheckSquare, color: '#4772FA' },
-  { id: 'habits', name: 'Habits', icon: Leaf, color: '#22A35A' },
-  { id: 'manifest', name: 'Manifest & Privacy', icon: Lock, color: '#8B5CF6' },
-  { id: 'focus', name: 'Focus', icon: Timer, color: '#F2711C' },
-  { id: 'data', name: 'Data', icon: Database, color: '#64748B' },
-  { id: 'about', name: 'About Karma', icon: Info, color: '#F97316' },
+  { id: 'account', name: 'Account', icon: User, color: '#2F7FA6' },
+  { id: 'stats', name: 'Statistics', icon: BarChart3, color: '#7E5BA6' },
+  { id: 'appearance', name: 'Appearance', icon: Paintbrush, color: '#C75B8A' },
+  { id: 'sounds', name: 'Sounds & Badges', icon: Bell, color: '#C2412D' },
+  { id: 'tasks', name: 'Tasks', icon: CheckSquare, color: '#2F7FA6' },
+  { id: 'habits', name: 'Habits', icon: Leaf, color: '#2F8F5B' },
+  { id: 'manifest', name: 'Manifest & Privacy', icon: Lock, color: '#7E5BA6' },
+  { id: 'focus', name: 'Focus', icon: Timer, color: '#D9662A' },
+  { id: 'data', name: 'Data', icon: Database, color: '#6B6455' },
+  { id: 'about', name: 'About Karma', icon: Info, color: '#B5652B' },
 ];
 
 import { MEANING, SHLOKA, TAGLINE } from '../lib/brand';
@@ -40,7 +40,7 @@ export function SettingsView() {
         <>
           <div className="set-group">
             <div className="set-row">
-              <div style={{ width: 48, height: 48, borderRadius: 24, background: 'linear-gradient(135deg, #4772FA, #8B5CF6)', color: 'white', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 20, flex: 'none' }}>
+              <div style={{ width: 48, height: 48, borderRadius: 24, background: 'linear-gradient(135deg, #4A6B12, #623619)', color: 'white', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 20, flex: 'none' }}>
                 {(s.name || 'K')[0].toUpperCase()}
               </div>
               <div className="t"><input className="field" value={s.name} placeholder="Your name" onChange={e => actions.setSettings({ name: e.target.value })} aria-label="Your name" /></div>

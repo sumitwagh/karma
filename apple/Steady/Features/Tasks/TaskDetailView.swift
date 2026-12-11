@@ -68,7 +68,11 @@ struct TaskDetailView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            #if os(iOS)
+            .sheet(isPresented: $showDate) { DatePopover(task: task) }
+            #else
             .popover(isPresented: $showDate, arrowEdge: .bottom) { DatePopover(task: task) }
+            #endif
             Spacer()
             PriorityButton(priority: Binding(get: { task.priority }, set: { p in withMotion { task.priority = p } }))
             #if os(iOS)
@@ -230,67 +234,26 @@ private struct DatePopover: View {
     @Bindable var task: TaskItem
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: Space.s) {
-                quick("Today", "sun.max", 0)
-                quick("Tomorrow", "sunrise", 1)
-                quick("Next Week", "calendar.badge.plus", 7)
-                Button { withMotion { task.dueDate = nil; task.hasTime = false } } label: {
-                    Image(systemName: "xmark.circle").font(.system(size: 18))
+        DueDateSheet(date: Binding(get: { task.dueDate }, set: { d in
+                        task.dueDate = d
+                        if d != nil, task.bucket == .someday || task.bucket == .inbox, task.list == nil { task.bucket = .anytime }
+                        task.touch()
+                     }),
+                     hasTime: Binding(get: { task.hasTime }, set: { task.hasTime = $0 })) {
+            VStack(spacing: 0) {
+                Toggle(isOn: Binding(get: { task.reminderDate != nil }, set: { on in
+                    task.reminderDate = on ? (task.dueDate.map { task.hasTime ? $0.addingTimeInterval(-900) : $0.addingTimeInterval(9 * 3600) } ?? .now.addingTimeInterval(3600)) : nil
+                })) { Label("Reminder", systemImage: "bell") }
+                    .toggleStyle(.switch)
+                    .padding(.vertical, 10)
+                if let reminder = task.reminderDate {
+                    DatePicker("Remind", selection: Binding(get: { reminder }, set: { task.reminderDate = $0 }))
+                        .padding(.bottom, 10)
                 }
-                .buttonStyle(.plain).foregroundStyle(Palette.inkSecondary).help("Clear date")
             }
-            DatePicker("", selection: Binding(get: { task.dueDate ?? Calendar.current.startOfDay(for: .now) },
-                                              set: { task.dueDate = $0; task.touch() }),
-                       displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-                .frame(maxWidth: 300)
-            Toggle("Time", isOn: Binding(get: { task.hasTime }, set: { v in
-                if task.dueDate == nil { task.dueDate = Calendar.current.startOfDay(for: .now) }
-                if v, let d = task.dueDate, Calendar.current.component(.hour, from: d) == 0 {
-                    task.dueDate = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: d)
-                }
-                withMotion { task.hasTime = v }
-            }))
-            if task.hasTime {
-                DatePicker("At", selection: Binding(get: { task.dueDate ?? .now }, set: { task.dueDate = $0 }),
-                           displayedComponents: .hourAndMinute)
-            }
-            Toggle("Reminder", isOn: Binding(get: { task.reminderDate != nil }, set: { on in
-                task.reminderDate = on ? (task.dueDate.map { task.hasTime ? $0.addingTimeInterval(-900) : $0.addingTimeInterval(9 * 3600) } ?? .now.addingTimeInterval(3600)) : nil
-            }))
-            if let reminder = task.reminderDate {
-                DatePicker("Remind", selection: Binding(get: { reminder }, set: { task.reminderDate = $0 }))
-            }
+            .padding(.horizontal, Space.m)
+            .background(Palette.card, in: .rect(cornerRadius: Radius.card, style: .continuous))
         }
-        .padding(Space.l)
-        .frame(width: 320)
-        .presentationCompactAdaptation(.popover)
-    }
-
-    private func quick(_ title: String, _ icon: String, _ offset: Int) -> some View {
-        Button {
-            let cal = Calendar.current
-            withMotion {
-                let day = cal.date(byAdding: .day, value: offset, to: cal.startOfDay(for: .now))!
-                if task.hasTime, let old = task.dueDate {
-                    let c = cal.dateComponents([.hour, .minute], from: old)
-                    task.dueDate = cal.date(bySettingHour: c.hour ?? 9, minute: c.minute ?? 0, second: 0, of: day)
-                } else { task.dueDate = day }
-                if task.bucket == .someday { task.bucket = .anytime }
-            }
-        } label: {
-            VStack(spacing: 3) {
-                Image(systemName: icon).font(.system(size: 16))
-                Text(title).font(.caption2)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
-            .background(Palette.fill.opacity(0.7), in: .rect(cornerRadius: 8, style: .continuous))
-        }
-        .buttonStyle(PressableStyle())
-        .foregroundStyle(Palette.accent)
     }
 }
 

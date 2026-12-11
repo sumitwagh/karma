@@ -2,6 +2,9 @@
 import SwiftUI
 import SwiftData
 
+/// Non-tool destinations in the More tab, routed through the same path as the tools.
+enum MoreRoute: Hashable { case settings }
+
 enum PhoneTab: Hashable {
     case tasks, calendar, habits, manifest, more
 }
@@ -11,7 +14,7 @@ struct PhoneShell: View {
     @Environment(AppModel.self) private var app
     @State private var tab: PhoneTab = .tasks
     @State private var tasksPath: [ListSelection] = []
-    @State private var morePath: [Tool] = []
+    @State private var morePath = NavigationPath()
 
     var body: some View {
         TabView(selection: $tab) {
@@ -42,6 +45,7 @@ struct PhoneShell: View {
                             default: EmptyView()
                             }
                         }
+                        .navigationDestination(for: MoreRoute.self) { _ in SettingsView() }
                 }
             }
         }
@@ -57,7 +61,7 @@ struct PhoneShell: View {
             case .calendar: tab = .calendar
             case .habits: tab = .habits
             case .manifest: tab = .manifest
-            case .focus, .matrix, .countdown, .stats: tab = .more; morePath = [app.tool]
+            case .focus, .matrix, .countdown, .stats: tab = .more; morePath = NavigationPath([app.tool])
             }
     }
 }
@@ -126,7 +130,7 @@ struct PhoneHome: View {
         }
         .sheet(isPresented: $adding) { NewTaskSheet() }
         #if DEBUG
-        .onAppear { if app.debugRoute == "tasks-new" { adding = true } }
+        .onAppear { if app.debugRoute.hasPrefix("tasks-new") { adding = true } }
         #endif
     }
 
@@ -159,7 +163,7 @@ struct MoreScreen: View {
                 NavigationLink(value: Tool.countdown) { Label("Countdown", systemImage: "hourglass") }
             }
             Section {
-                NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
+                NavigationLink(value: MoreRoute.settings) { Label("Settings", systemImage: "gearshape") }
             }
         }
         .navigationTitle("More")

@@ -30,6 +30,27 @@ enum TaskQueries {
         }
     }
 
+    /// Tasks finished recently that belong to this view: today's for Today, the last 7 days elsewhere.
+    /// Shown in a folded "Completed" section so they're one tap away without cluttering open work.
+    static func recentlyCompleted(for selection: ListSelection, in all: [TaskItem], now: Date = .now) -> [TaskItem] {
+        let cal = Calendar.current
+        let startOfToday = cal.startOfDay(for: now)
+        let endOfToday = cal.date(byAdding: .day, value: 1, to: startOfToday)!
+        let weekAgo = cal.date(byAdding: .day, value: -7, to: startOfToday)!
+        let done = all.filter { $0.isCompleted && ($0.completedAt ?? .distantPast) >= weekAgo }
+        let matches: [TaskItem]
+        switch selection {
+        case .smart(.today): matches = done.filter { ($0.completedAt ?? .distantPast) >= startOfToday }
+        case .smart(.inbox): matches = done.filter { $0.list == nil && $0.bucket != .someday }
+        case .smart(.upcoming): matches = done.filter { ($0.dueDate ?? .distantPast) >= endOfToday }
+        case .smart(.anytime): matches = done.filter { $0.bucket != .someday }
+        case .smart(.someday): matches = done.filter { $0.bucket == .someday }
+        case .smart(.logbook): matches = []
+        case .custom(let id): matches = done.filter { $0.list?.persistentModelID == id }
+        }
+        return matches.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
+    }
+
     /// TickTick-style date groups for Inbox / Upcoming.
     static func dateGroups(_ tasks: [TaskItem], now: Date = .now) -> [TaskGroup] {
         let grouped = Dictionary(grouping: tasks) { DateGroup.group(for: $0.dueDate, now: now) }

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { BarChart3, Calendar, CheckSquare, Leaf, Plus, Settings as Gear, Sparkles, Timer, X } from 'lucide-react';
+import { BarChart3, Calendar, CheckSquare, CloudOff, HardDriveDownload, Leaf, Plus, Settings as Gear, Sparkles, Timer, X } from 'lucide-react';
 import { actions, useDB } from './lib/store';
 import { play } from './lib/sound';
 import { KarmaAppIcon, KarmaMark } from './components/ui';
@@ -62,7 +62,8 @@ export default function App() {
     const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
     if (!nav.setAppBadge) return;
     const tk = new Date().toISOString().slice(0, 10);
-    const n = badgeOn ? tasks.filter(t => !t.completedAt && t.dueDate && t.dueDate <= tk).length : 0;
+    // Today + overdue + Inbox, matching the iPhone/Mac default.
+    const n = badgeOn ? tasks.filter(t => !t.completedAt && ((t.dueDate && t.dueDate <= tk) || (!t.dueDate && t.when === 'inbox' && !t.listId))).length : 0;
     (n > 0 ? nav.setAppBadge(n) : nav.clearAppBadge?.())?.catch(() => {});
   }, [tasks, badgeOn]);
 
@@ -107,6 +108,7 @@ export default function App() {
         ))}
         <div className="spacer" />
         {timer.running && <button className="rail-btn" title="Focus running" onClick={() => go('focus')} style={{ fontSize: 10, fontWeight: 700, color: 'var(--flame)', width: 46 }}>{fmtTime(timer.remaining)}</button>}
+        <SaveStatus />
         <button className={`rail-btn ${view === 'settings' ? 'active' : ''}`} title="Settings" aria-label="Settings" onClick={() => go('settings')}><Gear size={19} /></button>
       </nav>
 
@@ -152,12 +154,31 @@ export default function App() {
   );
 }
 
+/** Where data lives on the web: this browser. Shows saving, saved and offline states. */
+function SaveStatus() {
+  const db = useDB(d => d);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [pulse, setPulse] = useState(0);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    addEventListener('online', on); addEventListener('offline', off);
+    return () => { removeEventListener('online', on); removeEventListener('offline', off); };
+  }, []);
+  useEffect(() => { setPulse(p => p + 1); }, [db]);
+  const label = online ? 'Saved on this device (the web version doesn’t sync with iCloud)' : 'Offline: everything is still saved on this device';
+  return (
+    <span className={`rail-btn save-status ${online ? '' : 'off'}`} title={label} aria-label={label} role="status" key={pulse}>
+      {online ? <HardDriveDownload size={17} /> : <CloudOff size={17} />}
+    </span>
+  );
+}
+
 function ListsSidebar({ sel, onSelect }: { sel: ListSel; onSelect: (s: ListSel) => void }) {
   const tasks = useDB(d => d.tasks);
   const lists = useDB(d => d.lists);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
-  const COLORS = ['#6366F1', '#F97316', '#22A35A', '#EC4899', '#0EA5E9', '#F5A524'];
+  const COLORS = ['#4A6B12', '#B5652B', '#2F8F5B', '#C75B8A', '#2F7FA6', '#C9912A'];
   return (
     <aside className="sidebar desktop" aria-label="Lists">
       {SMART.map(s => {

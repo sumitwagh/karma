@@ -19,7 +19,7 @@ struct CountdownScreen: View {
                     IconButton(icon: "plus", size: 20, tint: Palette.accent, label: "New countdown") { creating = true }
                 }
                 if countdowns.isEmpty {
-                    EmptyState(icon: "hourglass", title: "Nothing to count down to", message: "Add a birthday, a trip or a launch.", tint: Color(hex: "8B5CF6"))
+                    EmptyState(icon: "hourglass", title: "Nothing to count down to", message: "Add a birthday, a trip or a launch.", tint: Color(hex: "7E5BA6"))
                 }
                 if let hero = upcoming.first {
                     CountdownHero(countdown: hero).onTapGesture { editing = hero }

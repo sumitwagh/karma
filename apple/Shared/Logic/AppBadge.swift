@@ -1,6 +1,9 @@
 import Foundation
 import SwiftData
 import UserNotifications
+#if os(macOS)
+import AppKit
+#endif
 
 /// The app-icon badge (iPhone home screen and the Mac Dock).
 ///
@@ -10,16 +13,25 @@ import UserNotifications
 /// iCloud has delivered the same data, and it disappears at zero.
 enum AppBadge {
     static let enabledKey = "badge.enabled"
-    static let modeKey = "badge.mode"   // 0 = today + overdue, 1 = overdue only
+    static let modeKey = "badge.mode"
 
     enum Mode: Int, CaseIterable, Identifiable {
-        case todayAndOverdue = 0, overdueOnly = 1
+        /// Default: what needs attention now, plus unprocessed Inbox items (like Things).
+        case todayOverdueInbox = 0
+        case overdueOnly = 1
+        case todayAndOverdue = 2
         var id: Int { rawValue }
-        var label: String { self == .todayAndOverdue ? "Today + overdue" : "Overdue only" }
+        var label: String {
+            switch self {
+            case .todayOverdueInbox: "Today, overdue + Inbox"
+            case .todayAndOverdue: "Today + overdue"
+            case .overdueOnly: "Overdue only"
+            }
+        }
     }
 
     static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
-    static var mode: Mode { Mode(rawValue: UserDefaults.standard.integer(forKey: modeKey)) ?? .todayAndOverdue }
+    static var mode: Mode { Mode(rawValue: UserDefaults.standard.integer(forKey: modeKey)) ?? .todayOverdueInbox }
 
     /// Number of open tasks the badge should show on `day`.
     @MainActor
@@ -27,9 +39,12 @@ enum AppBadge {
         let cal = Calendar.current
         let limit = mode == .overdueOnly ? cal.startOfDay(for: day)
                                          : cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: day))!
-        let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate { !$0.isCompleted && $0.dueDate != nil })
-        let tasks = (try? context.fetch(descriptor)) ?? []
-        return tasks.filter { ($0.dueDate ?? .distantFuture) < limit }.count
+        let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate { !$0.isCompleted })
+        let open = (try? context.fetch(descriptor)) ?? []
+        return open.filter { t in
+            if let due = t.dueDate { return due < limit }
+            return mode == .todayOverdueInbox && t.bucket == .inbox && t.list == nil
+        }.count
     }
 
     /// Recompute and apply the badge. Safe to call often; it only touches the
@@ -41,9 +56,16 @@ enum AppBadge {
     }
 
     static func apply(_ n: Int) async {
+        #if os(macOS)
+        // The Dock badge needs no notification permission (which unsigned/dev builds never get).
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            await MainActor.run { NSApplication.shared.dockTile.badgeLabel = n > 0 ? String(n) : nil }
+            return
+        }
+        #endif
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
-        if settings.authorizationStatus == .notDetermined, n > 0, isEnabled {
+        if settings.authorizationStatus == .notDetermined, isEnabled {
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
         }
         let allowed = await center.notificationSettings().badgeSetting == .enabled

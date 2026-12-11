@@ -211,7 +211,7 @@ const EMOJI: Record<string, string[]> = {
   Work: ['💻', '📚', '🎯', '📈', '💰', '🗂️', '📝', '⏰'],
   Life: ['🌱', '🏠', '🧹', '🍳', '🐶', '❤️', '🎸', '🎨'],
 };
-const COLORS = ['#4772FA', '#22A35A', '#F2711C', '#E5484D', '#8B5CF6', '#EC4899', '#0EA5E9', '#F5A524', '#64748B'];
+const COLORS = ['#2F7FA6', '#2F8F5B', '#D9662A', '#C2412D', '#7E5BA6', '#C75B8A', '#2F7FA6', '#C9912A', '#6B6455'];
 const GOAL_PRESETS = [0, 7, 21, 30, 66, 100, 365];
 
 export function HabitEditor({ habit, onClose, onDeleted }: { habit: Habit; onClose: () => void; onDeleted: () => void }) {

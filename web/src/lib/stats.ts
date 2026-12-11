@@ -112,7 +112,7 @@ export function totals(db: DB) {
 
 export function byPriority(db: DB) {
   const names = ['None', 'Low', 'Medium', 'High'];
-  const colors = ['#94A3B8', '#3B82F6', '#F59E0B', '#EF4444'];
+  const colors = ['#B2B4A5', '#2F7FA6', '#C9912A', '#C2412D'];
   return [3, 2, 1, 0].map(p => ({
     name: names[p], color: colors[p],
     open: db.tasks.filter(t => t.priority === p && !t.completedAt).length,

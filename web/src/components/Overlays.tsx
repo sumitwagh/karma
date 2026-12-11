@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { dismissCelebration, dismissToast, useCelebration, useToasts } from '../lib/feedback';
 
-const COLORS = ['#F59E0B', '#F97316', '#4772FA', '#22A35A', '#EC4899', '#8B5CF6'];
+const COLORS = ['#C9912A', '#B5652B', '#2F7FA6', '#2F8F5B', '#C75B8A', '#7E5BA6'];
 
 export function CelebrationOverlay() {
   const c = useCelebration();

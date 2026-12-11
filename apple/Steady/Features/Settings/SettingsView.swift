@@ -1,4 +1,5 @@
 import SwiftUI
+import AuthenticationServices
 import SwiftData
 import WidgetKit
 
@@ -40,15 +41,15 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     var tint: Color {
         switch self {
         case .account: Palette.accent
-        case .statistics: Color(hex: "8B5CF6")
-        case .appearance: Color(hex: "EC4899")
+        case .statistics: Color(hex: "7E5BA6")
+        case .appearance: Color(hex: "C75B8A")
         case .sounds: Palette.danger
         case .tasks: Palette.accent
         case .habits: Palette.success
-        case .manifest: Color(hex: "8B5CF6")
+        case .manifest: Color(hex: "7E5BA6")
         case .focus: Palette.flame
         case .calendar: Palette.danger
-        case .sync: Color(hex: "0EA5E9")
+        case .sync: Palette.info
         case .data: Palette.inkSecondary
         case .about: Brand.saffronDeep
         }
@@ -92,7 +93,14 @@ struct SettingsView: View {
         .frame(minWidth: 760, minHeight: 560)
         #else
         List {
-            Section { AccountHeader() }
+            Section {
+                NavigationLink {
+                    ScrollView { SettingsPaneView(pane: .account).padding(Space.l) }
+                        .background(Palette.background)
+                        .navigationTitle("Account")
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: { AccountHeader() }
+            }
             ForEach(Array(SettingsPane.groups.enumerated()), id: \.offset) { _, group in
                 Section {
                     ForEach(group.filter { $0 != .account }) { p in
@@ -178,6 +186,8 @@ struct SettingsPaneView: View {
     @State private var iCloud = SyncPreferences.iCloudEnabled
     @State private var events = CalendarEvents.shared
     @State private var confirmReset = false
+    @State private var confirmSignOut = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
@@ -195,6 +205,9 @@ struct SettingsPaneView: View {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         } message: { Text("This removes tasks, habits, focus history and countdowns on all your devices.") }
+        .confirmationDialog("Sign out of Karma?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button("Sign Out", role: .destructive) { app.auth.signOut() }
+        } message: { Text("You'll keep using Karma as a guest. Your data stays in your iCloud.") }
     }
 
     @ViewBuilder private var content: some View {
@@ -202,9 +215,19 @@ struct SettingsPaneView: View {
         case .account:
             group {
                 AccountHeader()
+                Divider()
                 if case .signedIn = app.auth.state {
-                    Divider()
-                    Button("Sign Out", role: .destructive) { app.auth.signOut() }
+                    Button("Sign Out", role: .destructive) { confirmSignOut = true }
+                } else {
+                    SignInWithAppleButton(.signIn) { request in
+                        request.requestedScopes = [.fullName]
+                    } onCompletion: { result in
+                        app.auth.handle(result)
+                    }
+                    .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+                    .frame(height: 40)
+                    .frame(maxWidth: 320)
+                    .clipShape(.rect(cornerRadius: 10, style: .continuous))
                 }
             }
             footnote("Your data lives in your private iCloud. An account only personalises Karma.")
@@ -252,7 +275,7 @@ struct SettingsPaneView: View {
                     .onChange(of: badgeMode) { _, _ in NotificationCenter.default.post(name: .init("karma.badge.refresh"), object: nil) }
                 }
             }
-            footnote("The badge on the app icon shows open tasks due today and anything overdue. It updates as you complete tasks, on every device, and disappears at zero. Allow badges for Karma in System Settings › Notifications.")
+            footnote("The badge on the app icon counts open tasks that need you: due today, overdue and (by default) waiting in the Inbox. It updates as you complete tasks, on every device, and disappears at zero. Allow badges for Karma in System Settings › Notifications.")
 
         case .tasks:
             group {

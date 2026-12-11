@@ -98,7 +98,7 @@ enum SeedData {
         [important, errand, deep].forEach { context.insert($0) }
 
         // Lists
-        let work = TaskList(name: "Work", emoji: "💼", colorHex: "4772FA", sortIndex: 0)
+        let work = TaskList(name: "Work", emoji: "💼", colorHex: "2F7FA6", sortIndex: 0)
         let life = TaskList(name: "Life", emoji: "🏡", colorHex: "1F9D55", sortIndex: 1)
         let presentation = TaskList(name: "Prepare Presentation", emoji: "🎤", colorHex: "8B5CF6", sortIndex: 2)
         presentation.notes = "Keep the talk and slides simple: what are the three things about this that everyone should remember?"
@@ -231,7 +231,7 @@ enum SeedData {
         [
             Countdown(title: "Marc's birthday", emoji: "🎂", targetDate: day(9), colorHex: "EC4899", isPinned: true),
             Countdown(title: "Trip to Rome", emoji: "✈️", targetDate: day(38), colorHex: "F2711C"),
-            Countdown(title: "Product launch", emoji: "🚀", targetDate: day(21), colorHex: "4772FA"),
+            Countdown(title: "Product launch", emoji: "🚀", targetDate: day(21), colorHex: "2F7FA6"),
             Countdown(title: "New Year", emoji: "🎆", targetDate: cal.date(from: DateComponents(year: cal.component(.year, from: now) + 1, month: 1, day: 1))!, colorHex: "8B5CF6"),
         ].forEach { context.insert($0) }
     }

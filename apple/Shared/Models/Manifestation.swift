@@ -36,15 +36,15 @@ enum ManifestCategory: Int, Codable, CaseIterable, Identifiable, Sendable {
     }
     var colorHex: String {
         switch self {
-        case .fitness: "F2711C"
-        case .health: "E5484D"
-        case .learning: "4772FA"
-        case .career: "6366F1"
-        case .finance: "22A35A"
-        case .growth: "8B5CF6"
-        case .lifestyle: "F5A524"
-        case .relationships: "EC4899"
-        case .creativity: "0EA5E9"
+        case .fitness: "D9662A"
+        case .health: "C2412D"
+        case .learning: "2F7FA6"
+        case .career: "623619"
+        case .finance: "2F8F5B"
+        case .growth: "4A6B12"
+        case .lifestyle: "C9912A"
+        case .relationships: "C75B8A"
+        case .creativity: "7E5BA6"
         case .other: "64748B"
         }
     }

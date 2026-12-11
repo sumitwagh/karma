@@ -1,81 +1,259 @@
 import SwiftUI
 import SwiftData
 
-/// Date + optional time editor that works on an optional date (no task needed),
-/// so it can be used while composing a task. Quick choices first, calendar second.
+/// Deadline editor that works on an optional date, so it serves task details, quick add
+/// and the new-task sheet alike. Big quick choices first (Today, Tomorrow, Set a Date);
+/// the full-size calendar only appears when you want a specific date.
 struct DueDatePicker: View {
     @Binding var date: Date?
     @Binding var hasTime: Bool
+    /// Called after a one-tap choice (Today / Tomorrow / Remove) so a popover can close itself.
+    var onDone: (() -> Void)? = nil
+    @State private var showCalendar = false
 
     private let cal = Calendar.current
+    private var today: Date { cal.startOfDay(for: .now) }
+    private var tomorrow: Date { cal.date(byAdding: .day, value: 1, to: today)! }
+    private func isDay(_ d: Date) -> Bool { date.map { cal.isDate($0, inSameDayAs: d) } ?? false }
+    private var isCustom: Bool { date != nil && !isDay(today) && !isDay(tomorrow) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: Space.s) {
-                quick("Today", "sun.max", 0)
-                quick("Tomorrow", "sunrise", 1)
-                quick("Next Week", "calendar.badge.plus", 7)
-                quick("No Date", "xmark.circle", nil)
-            }
-            DatePicker("Deadline", selection: Binding(
-                get: { date ?? cal.startOfDay(for: .now) },
-                set: { new in
-                    // Keep the chosen time when the day changes.
-                    if hasTime, let old = date {
-                        let t = cal.dateComponents([.hour, .minute], from: old)
-                        date = cal.date(bySettingHour: t.hour ?? 9, minute: t.minute ?? 0, second: 0, of: new)
-                    } else {
-                        date = cal.startOfDay(for: new)
-                    }
-                }), displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-                .tint(Palette.accent)
-
-            Divider()
-            Toggle(isOn: Binding(get: { hasTime }, set: { on in
-                let base = date ?? cal.startOfDay(for: .now)
-                if on {
-                    let hour = max(9, min(21, cal.component(.hour, from: .now) + 1))
-                    date = cal.date(bySettingHour: hour, minute: 0, second: 0, of: base)
-                } else {
-                    date = cal.startOfDay(for: base)
+            VStack(spacing: 0) {
+                choice("Today", icon: "sun.max.fill", tint: Palette.warning,
+                       detail: today.formatted(.dateTime.weekday(.abbreviated)), selected: isDay(today)) { pick(today) }
+                Divider().padding(.leading, 52)
+                choice("Tomorrow", icon: "sunrise.fill", tint: Palette.flame,
+                       detail: tomorrow.formatted(.dateTime.weekday(.abbreviated)), selected: isDay(tomorrow)) { pick(tomorrow) }
+                Divider().padding(.leading, 52)
+                choice("Set a Date", icon: "calendar", tint: Palette.accent,
+                       detail: isCustom ? date!.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) : nil,
+                       selected: isCustom, chevron: showCalendar ? "chevron.up" : "chevron.down") {
+                    withMotion(Motion.gentle) { showCalendar.toggle() }
                 }
-                withMotion(Motion.snappy) { hasTime = on }
-            })) {
-                Label("Time", systemImage: "clock")
             }
-            if hasTime {
-                DatePicker("At", selection: Binding(get: { date ?? .now }, set: { date = $0 }), displayedComponents: .hourAndMinute)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+            .background(Palette.card, in: .rect(cornerRadius: Radius.card, style: .continuous))
+
+            if showCalendar {
+                BigMonthCalendar(selection: date, onPick: { day in
+                    SoundFX.shared.play(.tap)
+                    withMotion(Motion.snappy) { setDay(day) }
+                })
+                .padding(Space.m)
+                .background(Palette.card, in: .rect(cornerRadius: Radius.card, style: .continuous))
+                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+            }
+
+            if date != nil {
+                VStack(spacing: 0) {
+                    Toggle(isOn: Binding(get: { hasTime }, set: { on in
+                        let base = date ?? today
+                        if on {
+                            let hour = max(9, min(21, cal.component(.hour, from: .now) + 1))
+                            date = cal.date(bySettingHour: hour, minute: 0, second: 0, of: base)
+                        } else {
+                            date = cal.startOfDay(for: base)
+                        }
+                        withMotion(Motion.snappy) { hasTime = on }
+                    })) {
+                        Label("Time", systemImage: "clock")
+                    }
+                    .toggleStyle(.switch)
+                    .padding(.vertical, 10)
+                    if hasTime {
+                        DatePicker("At", selection: Binding(get: { date ?? .now }, set: { date = $0 }), displayedComponents: .hourAndMinute)
+                            .padding(.bottom, 10)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+                .padding(.horizontal, Space.m)
+                .background(Palette.card, in: .rect(cornerRadius: Radius.card, style: .continuous))
+
+                Button(role: .destructive) {
+                    SoundFX.shared.play(.uncheck)
+                    withMotion(Motion.snappy) { date = nil; hasTime = false; showCalendar = false }
+                    onDone?()
+                } label: {
+                    Label("Remove Date", systemImage: "xmark.circle")
+                        .font(.subheadline.weight(.medium))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.danger)
             }
         }
+        .onAppear { showCalendar = isCustom }
     }
 
-    private func quick(_ title: String, _ icon: String, _ offset: Int?) -> some View {
-        let target = offset.map { cal.date(byAdding: .day, value: $0, to: cal.startOfDay(for: .now))! }
-        let selected = offset == nil ? date == nil : (date.map { cal.isDate($0, inSameDayAs: target!) } ?? false)
-        return Button {
-            SoundFX.shared.play(.tap)
-            withMotion(Motion.snappy) {
-                guard let target else { date = nil; hasTime = false; return }
-                if hasTime, let old = date {
-                    let t = cal.dateComponents([.hour, .minute], from: old)
-                    date = cal.date(bySettingHour: t.hour ?? 9, minute: t.minute ?? 0, second: 0, of: target)
-                } else { date = target }
+    private func choice(_ title: String, icon: String, tint: Color, detail: String?, selected: Bool,
+                        chevron: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: Space.m) {
+                Image(systemName: icon)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 28, height: 28)
+                    .background(tint.opacity(0.14), in: .rect(cornerRadius: 8, style: .continuous))
+                Text(title).font(.body.weight(selected ? .semibold : .regular)).foregroundStyle(Palette.ink)
+                Spacer(minLength: Space.s)
+                if let detail { Text(detail).font(.subheadline).foregroundStyle(Palette.inkSecondary).lineLimit(1) }
+                if let chevron {
+                    Image(systemName: chevron).font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.inkTertiary)
+                } else if selected {
+                    Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.accent)
+                }
             }
-        } label: {
-            VStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 16))
-                Text(title).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .foregroundStyle(selected ? Palette.accent : Palette.inkSecondary)
-            .background(selected ? Palette.accent.opacity(0.12) : Palette.fill.opacity(0.6), in: .rect(cornerRadius: Radius.s, style: .continuous))
+            .padding(.horizontal, Space.m)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle(scale: 0.98))
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func pick(_ day: Date) {
+        SoundFX.shared.play(.tap)
+        withMotion(Motion.snappy) { setDay(day); showCalendar = false }
+        onDone?()
+    }
+
+    /// Keeps the chosen time when the day changes.
+    private func setDay(_ new: Date) {
+        if hasTime, let old = date {
+            let t = cal.dateComponents([.hour, .minute], from: old)
+            date = cal.date(bySettingHour: t.hour ?? 9, minute: t.minute ?? 0, second: 0, of: new)
+        } else {
+            date = cal.startOfDay(for: new)
+        }
+    }
+}
+
+/// A roomy month grid for picking a day: big tap targets on iPhone, easy to hit on Mac.
+/// Today is ringed, the chosen day filled, and the month can be paged with the arrows or a swipe.
+struct BigMonthCalendar: View {
+    var selection: Date?
+    var onPick: (Date) -> Void
+
+    @State private var month: Date = Calendar.current.startOfDay(for: .now)
+    @State private var direction = 1
+    private var cal: Calendar { HabitMath.calendar }
+
+    var body: some View {
+        VStack(spacing: Space.s) {
+            HStack {
+                Text(month.formatted(.dateTime.month(.wide).year()))
+                    .font(.headline)
+                    .contentTransition(.numericText())
+                Spacer()
+                Button { shift(-1) } label: { Image(systemName: "chevron.left").frame(width: 32, height: 32) }
+                    .accessibilityLabel("Previous month")
+                Button { shift(1) } label: { Image(systemName: "chevron.right").frame(width: 32, height: 32) }
+                    .accessibilityLabel("Next month")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.inkSecondary)
+
+            let symbols = cal.veryShortStandaloneWeekdaySymbols
+            let order = (0..<7).map { (cal.firstWeekday - 1 + $0) % 7 }
+            HStack(spacing: 0) {
+                ForEach(order, id: \.self) { i in
+                    Text(symbols[i]).font(.caption.weight(.semibold)).foregroundStyle(Palette.inkTertiary)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
+                ForEach(days, id: \.self) { day in cell(day) }
+            }
+            .id(month)
+            .transition(.asymmetric(insertion: .move(edge: direction > 0 ? .trailing : .leading).combined(with: .opacity),
+                                    removal: .opacity))
+        }
+        .clipped()
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 24).onEnded { v in
+            guard abs(v.translation.width) > abs(v.translation.height) * 1.5, abs(v.translation.width) > 40 else { return }
+            shift(v.translation.width < 0 ? 1 : -1)
+        })
+        .onAppear { month = monthStart(selection ?? .now) }
+    }
+
+    private func cell(_ day: Date) -> some View {
+        let inMonth = cal.isDate(day, equalTo: month, toGranularity: .month)
+        let isToday = cal.isDateInToday(day)
+        let isSel = selection.map { cal.isDate($0, inSameDayAs: day) } ?? false
+        let past = day < cal.startOfDay(for: .now)
+        return Button { onPick(day) } label: {
+            Text("\(cal.component(.day, from: day))")
+                .font(.system(size: 16, weight: isSel || isToday ? .semibold : .regular).monospacedDigit())
+                .foregroundStyle(isSel ? Color.white : isToday ? Palette.accent : inMonth ? (past ? Palette.inkSecondary : Palette.ink) : Palette.inkTertiary)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background {
+                    if isSel { Circle().fill(Palette.accent).frame(width: 38, height: 38) }
+                    else if isToday { Circle().strokeBorder(Palette.accent, lineWidth: 1.5).frame(width: 38, height: 38) }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle(scale: 0.9))
+        .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+        .accessibilityAddTraits(isSel ? .isSelected : [])
+    }
+
+    private var days: [Date] {
+        let start = cal.dateInterval(of: .weekOfYear, for: month)?.start ?? month
+        return (0..<42).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    private func monthStart(_ d: Date) -> Date { cal.dateInterval(of: .month, for: d)?.start ?? cal.startOfDay(for: d) }
+
+    private func shift(_ by: Int) {
+        direction = by
+        withMotion(Motion.gentle) { month = cal.date(byAdding: .month, value: by, to: month) ?? month }
+    }
+}
+
+/// The deadline picker in a sized container: a sheet on iPhone, a roomy popover on Mac.
+struct DueDateSheet<Extra: View>: View {
+    @Binding var date: Date?
+    @Binding var hasTime: Bool
+    var title = "Deadline"
+    @ViewBuilder var extra: () -> Extra
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        #if os(iOS)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    DueDatePicker(date: $date, hasTime: $hasTime) { dismiss() }
+                    extra()
+                }
+                .padding(Space.l)
+            }
+            .background(Palette.background)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.fontWeight(.semibold) } }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        #else
+        VStack(alignment: .leading, spacing: Space.l) {
+            DueDatePicker(date: $date, hasTime: $hasTime) { dismiss() }
+            extra()
+        }
+        .padding(Space.l)
+        .frame(width: 380)
+        .fixedSize(horizontal: false, vertical: true)
+        .animation(Motion.gentle, value: date)
+        #endif
+    }
+}
+
+extension DueDateSheet where Extra == EmptyView {
+    init(date: Binding<Date?>, hasTime: Binding<Bool>, title: String = "Deadline") {
+        self.init(date: date, hasTime: hasTime, title: title) { EmptyView() }
     }
 }
 
@@ -99,6 +277,7 @@ struct NewTaskSheet: View {
     @State private var list: TaskList?
     @State private var showDate = false
     @State private var detent: PresentationDetent = .medium
+    @Environment(AppModel.self) private var app
     @FocusState private var focus: Field?
 
     private enum Field { case title, notes }
@@ -132,7 +311,9 @@ struct NewTaskSheet: View {
 
                     if showDate {
                         DueDatePicker(date: Binding(get: { effectiveDue }, set: { due = $0; dateTouched = true }),
-                                      hasTime: Binding(get: { effectiveHasTime }, set: { hasTime = $0; dateTouched = true }))
+                                      hasTime: Binding(get: { effectiveHasTime }, set: { hasTime = $0; dateTouched = true })) {
+                            withMotion(Motion.gentle) { showDate = false }
+                        }
                             .padding(Space.m)
                             .background(Palette.card, in: .rect(cornerRadius: Radius.card, style: .continuous))
                             .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
@@ -159,12 +340,15 @@ struct NewTaskSheet: View {
             if let initialDate { due = Calendar.current.startOfDay(for: initialDate); dateTouched = true }
             if case .list(let id) = target { list = modelContext.model(for: id) as? TaskList }
             focus = .title
+            #if DEBUG
+            if app.debugRoute == "tasks-new-date" { showDate = true; detent = .large; focus = nil }
+            #endif
         }
         #if os(iOS)
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         #else
-        .frame(width: 460, height: showDate ? 640 : 300)
+        .frame(width: 460, height: showDate ? 780 : 300)
         #endif
     }
 

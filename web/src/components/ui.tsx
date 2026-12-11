@@ -3,37 +3,23 @@ import { Check, Flag, X } from 'lucide-react';
 import type { Priority } from '../lib/types';
 import { play } from '../lib/sound';
 
-/** Karma mark: an open ring (the action) with a glowing saffron point (the moment of letting go). */
-export function KarmaMark({ size = 28, ring = 'currentColor', glow = true }: { size?: number; ring?: string; glow?: boolean }) {
-  const line = size * 0.13;
-  const r = ((size - line) / 2) * 0.9;
-  const c = size / 2;
-  const gapStart = -78, gapEnd = -16; // degrees, 0 = 3 o'clock, clockwise
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const p = (d: number) => [c + r * Math.cos(rad(d)), c + r * Math.sin(rad(d))];
-  const [x1, y1] = p(gapEnd);
-  const [x2, y2] = p(gapStart + 360);
-  const a = rad((gapStart + gapEnd) / 2 + 4);
-  const dr = r + line * 0.15;
-  const id = `kg${size}`;
+const WORDMARK = "M159.9 113V153.6Q165.9 144.5 175.9 139.5Q185.9 134.4 199.4 134.4Q216.4 134.4 229 142.7Q241.6 151.1 248.2 165.4Q254.8 179.6 254.8 197.2Q254.8 216.7 247.5 230.8Q240.2 244.9 227.5 252.3Q214.7 259.7 198.3 259.7Q188.4 259.7 179.6 257.5V223.8Q182.6 224.6 186.5 224.6Q197.5 224.6 204.3 217.6Q211.2 210.6 211.2 198.3Q211.2 186.5 204.2 178.8Q197.2 171.1 185.7 171.1Q173 171.1 166.5 179.6Q159.9 188.1 159.9 201V280H118.5V241.9Q112.2 251.5 101.2 257Q90.2 262.4 75.7 262.4Q58.7 262.4 45.8 254.4Q32.9 246.3 26.1 231.6Q19.2 216.9 19.2 198.3Q19.2 169.5 34.8 151.9Q50.5 134.4 77.3 134.4Q91.6 134.4 102 139.5Q112.4 144.5 118.5 153.6V113H0V77.1H274V113ZM118.5 198.3Q118.5 187 111.1 178.9Q103.7 170.9 90.8 170.9Q78.7 170.9 70.8 178.5Q62.8 186.2 62.8 198.6Q62.8 211.2 70.5 218.7Q78.2 226.2 90.5 226.2Q103.4 226.2 110.9 217.9Q118.5 209.5 118.5 198.3ZM505.2 113H478.3V280H434.9V187.9H399.6V200.7Q399.6 230.1 384.3 246.7Q369.1 263.3 340.3 263.3Q322.5 263.3 308.8 256.4Q295.1 249.6 287.7 236.9Q280.3 224.3 280.3 207.6Q280.3 180.7 297.7 166.7Q315.1 152.8 342 152.8H359.5V113H264.6V77.1H505.2ZM434.9 113H399.6V152.8H434.9ZM359.5 187.9H343.1Q332.9 187.9 326.6 193.1Q320.3 198.3 320.3 207.6Q320.3 216.7 325.7 221.7Q331 226.8 339.5 226.8Q349.1 226.8 354.3 220.4Q359.5 213.9 359.5 202.9ZM438.2 83.9V59.5Q438.2 34.3 450.9 17.1Q463.5 0 492.8 0Q519.1 0 533.1 15.1Q547.1 30.2 545.7 56.2H508.2Q508.4 46.3 504.6 41Q500.8 35.7 493.6 35.7Q485.7 35.7 482 41.4Q478.3 47.2 478.3 59V83.9Z";
+
+/** Karma wordmark: कर्म (karma) in Devanagari. `size` is the slot height used by the old ring mark. */
+export function KarmaMark({ size = 28, ring = 'currentColor' }: { size?: number; ring?: string; glow?: boolean }) {
+  const w = size * 1.35;
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-label="Karma" role="img" style={{ overflow: 'visible' }}>
-      <defs>
-        <radialGradient id={id}><stop offset="0" stopColor="#FDE047" /><stop offset="1" stopColor="#F97316" /></radialGradient>
-        {glow && <filter id={id + 'f'} x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation={line * 0.6} /></filter>}
-      </defs>
-      <path d={`M ${x1} ${y1} A ${r} ${r} 0 1 1 ${x2} ${y2}`} fill="none" stroke={ring} strokeWidth={line} strokeLinecap="round" />
-      {glow && <circle cx={c + Math.cos(a) * dr} cy={c + Math.sin(a) * dr} r={line * 1.1} fill="#F97316" opacity={0.6} filter={`url(#${id}f)`} />}
-      <circle cx={c + Math.cos(a) * dr} cy={c + Math.sin(a) * dr} r={line * 0.95} fill={`url(#${id})`} />
+    <svg width={w} height={size} viewBox="0 0 546 280" preserveAspectRatio="xMidYMid meet" aria-label="Karma" role="img">
+      <path d={WORDMARK} fill={ring} />
     </svg>
   );
 }
 
 export function KarmaAppIcon({ size = 72 }: { size?: number }) {
   return (
-    <div style={{ width: size, height: size, borderRadius: size * 0.23, display: 'grid', placeItems: 'center', flex: 'none',
-      background: 'linear-gradient(160deg, #3A3480, #100E2A)', boxShadow: '0 8px 24px rgba(16,14,42,0.35)' }}>
-      <KarmaMark size={size * 0.58} ring="#F5F1E8" />
+    <div style={{ width: size, height: size, borderRadius: size * 0.225, display: 'grid', placeItems: 'center', flex: 'none',
+      background: 'linear-gradient(180deg, #FAF8EE, #ECE8D6)', boxShadow: '0 8px 24px rgba(31,36,23,0.18)' }}>
+      <svg width={size * 0.64} viewBox="0 0 546 280" aria-label="Karma" role="img"><path d={WORDMARK} fill="#1F2417" /></svg>
     </div>
   );
 }

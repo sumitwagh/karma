@@ -9,17 +9,19 @@ import { toast, checkHabit } from '../lib/feedback';
 import { ManifestMiniWidgets } from '../components/ManifestWidgets';
 import { activeOn, isDone, dailyTarget, amount } from '../lib/habits';
 import { Checkbox, Empty, PriorityButton, PriorityFlag } from '../components/ui';
+import { DeadlinePicker } from '../components/DeadlinePicker';
+import { useSwipe } from '../components/useSwipe';
 
 export type SmartList = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' | 'logbook';
 export type ListSel = { kind: 'smart'; id: SmartList } | { kind: 'list'; id: string };
 
 export const SMART: { id: SmartList; name: string; icon: typeof Inbox; color: string }[] = [
-  { id: 'inbox', name: 'Inbox', icon: Inbox, color: '#4772FA' },
-  { id: 'today', name: 'Today', icon: Star, color: '#F5A524' },
-  { id: 'upcoming', name: 'Upcoming', icon: CalendarClock, color: '#E5484D' },
-  { id: 'anytime', name: 'Anytime', icon: Layers, color: '#0EA5E9' },
-  { id: 'someday', name: 'Someday', icon: Archive, color: '#A1887F' },
-  { id: 'logbook', name: 'Logbook', icon: BookCheck, color: '#22A35A' },
+  { id: 'inbox', name: 'Inbox', icon: Inbox, color: '#2F7FA6' },
+  { id: 'today', name: 'Today', icon: Star, color: '#C9912A' },
+  { id: 'upcoming', name: 'Upcoming', icon: CalendarClock, color: '#C2412D' },
+  { id: 'anytime', name: 'Anytime', icon: Layers, color: '#2F7FA6' },
+  { id: 'someday', name: 'Someday', icon: Archive, color: '#8C7B62' },
+  { id: 'logbook', name: 'Logbook', icon: BookCheck, color: '#2F8F5B' },
 ];
 
 export function filterTasks(tasks: Task[], sel: ListSel): Task[] {
@@ -33,6 +35,25 @@ export function filterTasks(tasks: Task[], sel: ListSel): Task[] {
     case 'someday': return tasks.filter(t => !t.completedAt && t.when === 'someday');
     case 'logbook': return tasks.filter(t => t.completedAt);
   }
+}
+
+/** Recently finished tasks that belong to a view: today's for Today, last 7 days elsewhere. */
+export function recentlyCompleted(tasks: Task[], sel: ListSel): Task[] {
+  const startToday = today().getTime();
+  const weekAgo = addDays(today(), -7).getTime();
+  const tk = todayKey();
+  const done = tasks.filter(t => t.completedAt && new Date(t.completedAt).getTime() >= weekAgo);
+  let m: Task[];
+  if (sel.kind === 'list') m = done.filter(t => t.listId === sel.id);
+  else switch (sel.id) {
+    case 'today': m = done.filter(t => new Date(t.completedAt!).getTime() >= startToday); break;
+    case 'inbox': m = done.filter(t => t.when === 'inbox' && !t.listId); break;
+    case 'upcoming': m = done.filter(t => t.dueDate !== null && t.dueDate > tk); break;
+    case 'anytime': m = done.filter(t => t.when !== 'someday'); break;
+    case 'someday': m = done.filter(t => t.when === 'someday'); break;
+    default: m = [];
+  }
+  return m.sort((a, b) => b.completedAt!.localeCompare(a.completedAt!));
 }
 
 export function listCount(tasks: Task[], sel: ListSel) {
@@ -158,7 +179,30 @@ export function TasksView({ sel, selectedId, onSelect }: { sel: ListSel; selecte
           {g.tasks.map(t => <TaskRow key={t.id} task={t} selected={selectedId === t.id} onSelect={() => onSelect(t.id)} onToggle={() => toggle(t)} />)}
         </section>
       ))}
+      <RecentlyCompleted sel={sel} hidden={recent} selectedId={selectedId} onSelect={onSelect} onToggle={toggle} />
     </div>
+  );
+}
+
+function RecentlyCompleted({ sel, hidden, selectedId, onSelect, onToggle }: { sel: ListSel; hidden: Set<string>; selectedId: string | null; onSelect: (id: string) => void; onToggle: (t: Task) => void }) {
+  const tasks = useDB(d => d.tasks);
+  const [open, setOpen] = useState(() => localStorage.getItem('karma.recentOpen') === '1');
+  const items = recentlyCompleted(tasks, sel).filter(t => !hidden.has(t.id));
+  if (!items.length) return null;
+  const toggleOpen = () => { setOpen(o => { localStorage.setItem('karma.recentOpen', o ? '0' : '1'); return !o; }); play('tap'); };
+  return (
+    <section className="recent-done">
+      <button className="group-head fold" aria-expanded={open} onClick={toggleOpen}>
+        <ChevronRight size={13} className={`chev ${open ? 'open' : ''}`} />
+        {sel.kind === 'smart' && sel.id === 'today' ? 'Completed today' : 'Recently completed'} <span className="n">{items.length}</span>
+      </button>
+      {open && (
+        <div className="fold-body">
+          {items.slice(0, 30).map(t => <TaskRow key={t.id} task={t} selected={selectedId === t.id} onSelect={() => onSelect(t.id)} onToggle={() => onToggle(t)} />)}
+          <a className="tiny" href="#/tasks/logbook" style={{ color: 'var(--accent)', padding: '6px 8px', display: 'inline-block' }}>All completed tasks in Logbook →</a>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -168,9 +212,21 @@ function TaskRow({ task: t, selected, onSelect, onToggle }: { task: Task; select
   const due = t.dueDate ? diffDays(parseKey(t.dueDate), today()) : null;
   const doneItems = t.checklist.filter(c => c.done).length;
   const hasMeta = !!t.dueDate || !!list || t.checklist.length > 0 || t.tags.length > 0;
+  const swipe = useSwipe({
+    onRight: onToggle,
+    onLeft: () => { actions.deleteTask(t.id); play('uncheck'); toast(`Deleted “${t.title}”`, () => actions.addTask(t)); },
+  });
   return (
+    <div className={`swipe-wrap ${swipe.dragging ? 'dragging' : ''}`}>
+      <div className={`swipe-bg right ${swipe.dx > 0 ? 'show' : ''} ${swipe.armed && swipe.dx > 0 ? 'armed' : ''}`} aria-hidden>
+        <ListChecks size={18} /> {t.completedAt ? 'Undo' : 'Complete'}
+      </div>
+      <div className={`swipe-bg left ${swipe.dx < 0 ? 'show' : ''} ${swipe.armed && swipe.dx < 0 ? 'armed' : ''}`} aria-hidden>
+        Delete <Trash2 size={18} />
+      </div>
     <div className={`task-row two ${t.completedAt ? 'done' : ''} ${selected ? 'selected' : ''}`} onClick={onSelect} role="button" tabIndex={0}
-      onKeyDown={e => { if (e.key === 'Enter') onSelect(); if (e.key === ' ') { e.preventDefault(); onToggle(); } }}>
+      style={{ transform: swipe.dx ? `translateX(${swipe.dx}px)` : undefined }} {...swipe.handlers}
+      onKeyDown={e => { if (e.key === 'Enter') onSelect(); if (e.key === ' ') { e.preventDefault(); onToggle(); } if (e.key === 'Backspace' || e.key === 'Delete') { actions.deleteTask(t.id); toast(`Deleted “${t.title}”`, () => actions.addTask(t)); } }}>
       <Checkbox checked={!!t.completedAt} onChange={onToggle} priority={t.priority} label={`Complete ${t.title}`} />
       <div className="body">
         <span className="title">{t.title || 'Untitled'}</span>
@@ -190,20 +246,21 @@ function TaskRow({ task: t, selected, onSelect, onToggle }: { task: Task; select
       </div>
       {t.priority > 0 && !t.completedAt && <span className="flag-slot"><PriorityFlag p={t.priority} size={13} /></span>}
     </div>
+    </div>
   );
 }
 
 function QuickAdd({ sel }: { sel: ListSel }) {
   const [text, setText] = useState('');
   const [prio, setPrio] = useState<Priority>(0);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ date: string | null; time: string | null } | null>(null);
   const ref = useRef<HTMLInputElement>(null);
-  const dateRef = useRef<HTMLInputElement>(null);
   const parsed = text ? parseQuickAdd(text) : null;
-  const due = picked ?? parsed?.dueDate ?? null;
+  const due = picked ? picked.date : parsed?.dueDate ?? null;
+  const dueTime = picked ? picked.time : parsed?.dueTime ?? null;
   const submit = () => {
     if (!parsed?.title) return;
-    const base: Partial<Task> = { title: parsed.title, priority: parsed.priority ?? prio, tags: parsed.tags, dueDate: due, dueTime: picked ? null : parsed.dueTime ?? null };
+    const base: Partial<Task> = { title: parsed.title, priority: parsed.priority ?? prio, tags: parsed.tags, dueDate: due, dueTime: due ? dueTime : null };
     if (sel.kind === 'list') { base.listId = sel.id; base.when = 'anytime'; }
     else if (sel.id === 'today' && !base.dueDate) { base.dueDate = todayKey(); base.when = 'anytime'; }
     else if (sel.id === 'upcoming' && !base.dueDate) { base.dueDate = dkey(addDays(today(), 1)); base.when = 'anytime'; }
@@ -219,12 +276,7 @@ function QuickAdd({ sel }: { sel: ListSel }) {
       <Plus size={18} color="var(--accent)" />
       <input ref={ref} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') setText(''); }}
         placeholder={`Add a task… try “call mom tomorrow 6pm !high”`} aria-label="New task" />
-      <label className={`date-chip ${due ? 'set' : ''}`} title="Deadline" onClick={() => { try { dateRef.current?.showPicker(); } catch { /* older browsers open on focus */ } }}>
-        <Calendar size={due ? 12 : 16} />
-        {due && <span>{relativeLabel(due)}{!picked && parsed?.dueTime ? ` ${parsed.dueTime}` : ''}</span>}
-        <input ref={dateRef} type="date" aria-label="Deadline" value={due ?? ''} onChange={e => setPicked(e.target.value || null)} />
-      </label>
-      {picked && <button className="icon-btn" style={{ width: 24, height: 24 }} aria-label="Clear deadline" onClick={() => setPicked(null)}><X size={13} /></button>}
+      <DeadlinePicker compact date={due} time={dueTime} onChange={(d, t) => setPicked({ date: d, time: t })} />
       <PriorityButton value={parsed?.priority ?? prio} onChange={setPrio} />
     </div>
   );
@@ -240,9 +292,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
     <aside className="detail-pane" aria-label="Task details">
       <div className="detail-top">
         <Checkbox checked={!!task.completedAt} priority={task.priority} onChange={() => { play(task.completedAt ? 'uncheck' : 'check'); actions.toggleTask(task.id); }} />
-        <input type="date" className="chip-btn" style={{ border: 0 }} value={task.dueDate ?? ''} aria-label="Due date"
-          onChange={e => set({ dueDate: e.target.value || null, when: e.target.value ? 'anytime' : task.when })} />
-        {task.dueDate && <input type="time" className="chip-btn" style={{ border: 0 }} value={task.dueTime ?? ''} aria-label="Due time" onChange={e => set({ dueTime: e.target.value || null })} />}
+        <DeadlinePicker date={task.dueDate} time={task.dueTime} onChange={(d, t) => set({ dueDate: d, dueTime: d ? t : null, when: d ? 'anytime' : task.when })} />
         <div className="grow" />
         <PriorityButton value={task.priority} onChange={p => set({ priority: p })} />
         <button className="icon-btn" aria-label="Close" onClick={onClose}><X size={18} /></button>

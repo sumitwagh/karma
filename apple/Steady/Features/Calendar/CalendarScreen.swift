@@ -68,11 +68,20 @@ struct CalendarScreen: View {
     private var cal: Calendar { HabitMath.calendar }
     private var scheduled: [TaskItem] { allTasks.filter { $0.dueDate != nil } }
 
+    @AppStorage("calendar.fullMac") private var fullMac = false
+
     var body: some View {
         #if os(iOS)
         PhoneCalendarView()
         #else
-        macBody
+        ZStack {
+            if fullMac {
+                macBody.transition(.opacity)
+            } else {
+                PhoneCalendarView(onExpandFull: { withMotion(Motion.gentle) { fullMac = true } }).transition(.opacity)
+            }
+        }
+        .animation(Motion.gentle, value: fullMac)
         #endif
     }
 
@@ -139,6 +148,15 @@ struct CalendarScreen: View {
     }
 
     @ViewBuilder private var controls: some View {
+        #if os(macOS)
+        Button { withMotion(Motion.gentle) { fullMac = false } } label: {
+            Image(systemName: "arrow.down.right.and.arrow.up.left").frame(width: 30, height: 30)
+        }
+        .buttonStyle(.plain)
+        .background(Palette.fill, in: Circle())
+        .help("Compact calendar with day list")
+        .accessibilityLabel("Collapse to compact calendar")
+        #endif
         Toggle(isOn: $events.enabled) { Image(systemName: "calendar.badge.clock") }
             .toggleStyle(.button)
             .buttonStyle(.plain)
@@ -503,7 +521,7 @@ struct MonthBar: View {
 
     static func color(for task: TaskItem) -> Color {
         if task.priority != .none { return Palette.priority(task.priority) }
-        return Color(hex: task.list?.colorHex ?? "4772FA")
+        return Color(hex: task.list?.colorHex ?? "4A6B12")
     }
 
     var body: some View {

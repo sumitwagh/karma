@@ -171,7 +171,7 @@ struct Avatar: View {
             .font(.system(size: size * 0.42, weight: .semibold, design: .rounded))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(LinearGradient(colors: [Palette.accent, Color(hex: "8B5CF6")], startPoint: .topLeading, endPoint: .bottomTrailing),
+            .background(LinearGradient(colors: [Palette.accent, Palette.soil], startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: Circle())
             .accessibilityLabel("Account: \(name)")
     }

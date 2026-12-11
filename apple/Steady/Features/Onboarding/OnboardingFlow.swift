@@ -20,7 +20,7 @@ struct OnboardingFlow: View {
         Page(title: "A calm home for your to-dos", body: "Inbox, Today, Upcoming and your own lists. Capture fast, then let it go.", tint: Palette.accent, cta: "Continue"),
         Page(title: "Habits that stick, gently", body: "Check in once a day. Watch the week fill up and your streak grow.", tint: Palette.success, cta: "Continue"),
         Page(title: "Focus, one block at a time", body: "Pomodoro sessions linked to your tasks, right on your Lock Screen.", tint: Palette.danger, cta: "Continue"),
-        Page(title: "Everywhere you are", body: "Works offline and syncs privately through your iCloud, on iPhone and Mac.", tint: Color(hex: "8B5CF6"), cta: "Get started"),
+        Page(title: "Everywhere you are", body: "Works offline and syncs privately through your iCloud, on iPhone and Mac.", tint: Color(hex: "7E5BA6"), cta: "Get started"),
     ]
 
     var body: some View {

@@ -66,8 +66,8 @@ function seed(): DB {
   return {
     version: 1,
     lists: [
-      { id: 'personal', name: 'Personal', color: '#6366F1', icon: '🏠' },
-      { id: 'work', name: 'Work', color: '#F97316', icon: '💼' },
+      { id: 'personal', name: 'Personal', color: '#4A6B12', icon: '🏠' },
+      { id: 'work', name: 'Work', color: '#B5652B', icon: '💼' },
     ],
     tasks: [
       newTask({ title: 'Plan the week ahead', when: 'anytime', dueDate: k(0), priority: 3, listId: 'personal' }),
@@ -80,13 +80,13 @@ function seed(): DB {
       newTask({ title: 'Morning pages', when: 'anytime', completedAt: addDays(t, -1).toISOString(), dueDate: k(-1) }),
     ],
     habits: [
-      newHabit({ name: 'Meditate', description: '10 quiet minutes', icon: '🧘', color: '#8B5CF6',
+      newHabit({ name: 'Meditate', description: '10 quiet minutes', icon: '🧘', color: '#7E5BA6',
         startDate: k(-20), logs: logs([1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15]), goalDays: 21 }),
-      newHabit({ name: 'Drink water', icon: '💧', color: '#0EA5E9', goalType: 'amount', target: 8, unit: 'glasses',
+      newHabit({ name: 'Drink water', icon: '💧', color: '#2F7FA6', goalType: 'amount', target: 8, unit: 'glasses',
         startDate: k(-14), logs: { ...logs([1, 2, 3, 5, 6, 7, 9], 8), [k(0)]: 3 } }),
       newHabit({ name: 'Walk', description: '30 minutes outside', icon: '🚶', color: '#22C55E', frequency: 'specificDays',
         weekdays: [1, 2, 3, 4, 5], startDate: k(-21), logs: logs([1, 2, 3, 4, 7, 8, 9, 10, 11]) }),
-      newHabit({ name: 'Read', icon: '📖', color: '#F59E0B', startDate: k(-10), goalDays: 30, logs: logs([0, 1, 2, 4, 5, 6]) }),
+      newHabit({ name: 'Read', icon: '📖', color: '#C9912A', startDate: k(-10), goalDays: 30, logs: logs([0, 1, 2, 4, 5, 6]) }),
     ],
     focus: [
       { id: uid(), startedAt: addDays(t, -1).toISOString(), minutes: 25, kind: 'focus', completed: true, taskId: null },

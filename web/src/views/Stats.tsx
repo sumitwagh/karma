@@ -95,9 +95,9 @@ function Overview({ t }: { t: T }) {
         <div className="stat"><div className="v" style={{ color: 'var(--saffron-deep)' }}>{karmaTotal(db)}</div><div className="l">Karma earned</div></div>
       </div>
       <div className="grid2">
-        <Card title="Karma" range={r1} onRange={s1}><Curve data={karmaCurve(db, r1)} color="#F97316" /><div className="tiny muted">Earned by doing: tasks, habits and focus. Never by results.</div></Card>
-        <Card title="Tasks completed" range={r2} onRange={s2}><Curve data={completionCurve(db, r2)} color="#4772FA" /></Card>
-        <Card title="Habit consistency" range={r3} onRange={s3}><Bars data={habitCurve(db, r3)} color="#22A35A" max={100} unit="%" /></Card>
+        <Card title="Karma" range={r1} onRange={s1}><Curve data={karmaCurve(db, r1)} color="#B5652B" /><div className="tiny muted">Earned by doing: tasks, habits and focus. Never by results.</div></Card>
+        <Card title="Tasks completed" range={r2} onRange={s2}><Curve data={completionCurve(db, r2)} color="#4A6B12" /></Card>
+        <Card title="Habit consistency" range={r3} onRange={s3}><Bars data={habitCurve(db, r3)} color="#2F8F5B" max={100} unit="%" /></Card>
         <Card title="Overall">
           <div className="stats-row" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
             <div className="stat" style={{ background: 'var(--bg)' }}><div className="v">{t.completed}</div><div className="l">Completed tasks</div></div>
@@ -125,8 +125,8 @@ function TasksTab({ t }: { t: T }) {
         <div className="stat"><div className="v" style={{ color: t.overdue ? 'var(--danger)' : undefined }}>{t.overdue}</div><div className="l">Overdue</div></div>
       </div>
       <div className="grid2">
-        <Card title="Completion curve" range={r1} onRange={s1}><Curve data={completionCurve(db, r1)} color="#4772FA" /></Card>
-        <Card title="Completion rate" range={r2} onRange={s2}><Bars data={completionRate(db, r2)} color="#4772FA" max={100} unit="%" /></Card>
+        <Card title="Completion curve" range={r1} onRange={s1}><Curve data={completionCurve(db, r1)} color="#4A6B12" /></Card>
+        <Card title="Completion rate" range={r2} onRange={s2}><Bars data={completionRate(db, r2)} color="#2F7FA6" max={100} unit="%" /></Card>
       </div>
       <Card title="By priority">
         {pr.map(p => {
@@ -167,7 +167,7 @@ function HabitsTab() {
             </div>
           </div>
         </Card>
-        <Card title="Consistency curve" range={r} onRange={s}><Bars data={habitCurve(db, r)} color="#22A35A" max={100} unit="%" /></Card>
+        <Card title="Consistency curve" range={r} onRange={s}><Bars data={habitCurve(db, r)} color="#2F8F5B" max={100} unit="%" /></Card>
       </div>
       <Card title="Last 16 weeks">
         <div className="heat" role="img" aria-label="Habit completion heatmap">
@@ -205,7 +205,7 @@ function FocusTab({ t }: { t: T }) {
         <div className="stat"><div className="v">{t.pomosTotal}</div><div className="l">Total pomos</div></div>
         <div className="stat"><div className="v">{Math.floor(t.focusTotal / 60)}h {t.focusTotal % 60}m</div><div className="l">Total focus</div></div>
       </div>
-      <Card title="Focus minutes" range={r} onRange={s}><Bars data={focusCurve(db, r)} color="#F2711C" unit=" min" /></Card>
+      <Card title="Focus minutes" range={r} onRange={s}><Bars data={focusCurve(db, r)} color="#D9662A" unit=" min" /></Card>
     </div>
   );
 }

@@ -48,6 +48,8 @@ struct SteadyApp: App {
                 .environment(app.focus)
                 .environment(app.sync)
                 .modelContainer(container)
+                .tint(Palette.accent)
+                .modifier(SettingsAppearance())
                 .frame(minWidth: 820, idealWidth: 900, minHeight: 600, idealHeight: 680)
         }
         .windowResizability(.contentMinSize)
@@ -56,6 +58,12 @@ struct SteadyApp: App {
 }
 
 #if os(macOS)
+/// The Settings window follows the in-app theme choice, like the main window.
+private struct SettingsAppearance: ViewModifier {
+    @AppStorage("appearance") private var appearance = 0
+    func body(content: Content) -> some View { content.appAppearance(appearance) }
+}
+
 struct SteadyCommands: Commands {
     let app: AppModel
     var body: some Commands {

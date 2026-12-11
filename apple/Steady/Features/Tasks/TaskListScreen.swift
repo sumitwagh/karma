@@ -11,6 +11,7 @@ struct TaskListScreen: View {
     @Query(filter: #Predicate<Habit> { !$0.isArchived }, sort: \Habit.sortIndex) private var habits: [Habit]
     @State private var collapsed: Set<String> = []
     @State private var showCompleted = false
+    @AppStorage("tasks.recentCompleted.expanded") private var recentExpanded = false
     @State private var sheetTask: TaskItem?
     @State private var renaming = false
     @State private var renameText = ""
@@ -36,6 +37,7 @@ struct TaskListScreen: View {
                     header.padding(.horizontal, Space.xl).padding(.bottom, Space.s)
                     BoardView(list: list, onSelect: select)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
                 list
             }
@@ -82,7 +84,7 @@ struct TaskListScreen: View {
             ForEach(groups) { group in
                 if !group.title.isEmpty {
                     if customList != nil {
-                        SectionTitle(title: group.title, tint: Color(hex: customList?.colorHex ?? "4772FA"))
+                        SectionTitle(title: group.title, tint: Color(hex: customList?.colorHex ?? "4A6B12"))
                             .listRowSeparator(.hidden)
                             .listRowInsets(rowInsets(top: Space.s))
                     } else {
@@ -109,6 +111,8 @@ struct TaskListScreen: View {
                 }
             }
 
+            recentlyCompletedSection
+
             if !todayHabits.isEmpty {
                 GroupHeader(title: "Habit", count: todayHabits.count, isExpanded: expandedBinding("habit"))
                     .listRowSeparator(.hidden)
@@ -130,6 +134,47 @@ struct TaskListScreen: View {
         .animation(Motion.snappy, value: allTasks.map(\.isCompleted))
         #if os(iOS)
         .toolbar { toolbarContent }
+        #endif
+    }
+
+    /// Folded "Completed" section: what you finished here recently (today in Today, last 7 days elsewhere).
+    @ViewBuilder private var recentlyCompletedSection: some View {
+        let recent = (customList?.viewMode == .board || showCompleted) ? [] : TaskQueries.recentlyCompleted(for: selection, in: allTasks)
+        if !recent.isEmpty {
+            GroupHeader(title: selection == .smart(.today) ? "Completed today" : "Recently completed",
+                        count: recent.count, tint: Palette.inkSecondary,
+                        isExpanded: Binding(get: { recentExpanded }, set: { v in withMotion(Motion.snappy) { recentExpanded = v } }))
+                .listRowSeparator(.hidden)
+                .listRowInsets(rowInsets(top: Space.l))
+                .selectionDisabled()
+            if recentExpanded {
+                ForEach(recent.prefix(30)) { task in
+                    TaskRow(task: task, showList: customList == nil)
+                        .tag(task.persistentModelID)
+                        .listRowInsets(rowInsets())
+                        .listRowSeparatorTint(Palette.hairline)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        #if os(iOS)
+                        .onTapGesture { sheetTask = task }
+                        #endif
+                }
+                logbookLink
+                .listRowSeparator(.hidden)
+                .listRowInsets(rowInsets(top: Space.xs, bottom: Space.s))
+                .selectionDisabled()
+            }
+        }
+    }
+
+    @ViewBuilder private var logbookLink: some View {
+        let label = Label("All completed tasks in Logbook", systemImage: "book.closed")
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(Palette.accent)
+        #if os(iOS)
+        NavigationLink(value: ListSelection.smart(.logbook)) { label }
+        #else
+        Button { app.selection = .smart(.logbook) } label: { label }
+            .buttonStyle(.plain)
         #endif
     }
 
@@ -366,13 +411,17 @@ struct QuickAddField: View {
             .buttonStyle(.plain)
             .help("Deadline")
             .accessibilityLabel(effectiveDue.map { "Deadline \($0.compactLabel(hasTime: effectiveHasTime))" } ?? "Set deadline")
-            .popover(isPresented: $showDate, arrowEdge: .bottom) {
-                DueDatePicker(date: Binding(get: { effectiveDue }, set: { picked = $0; pickedTouched = true }),
-                              hasTime: Binding(get: { effectiveHasTime }, set: { pickedHasTime = $0; pickedTouched = true }))
-                    .padding(Space.l)
-                    .frame(width: 330)
-                    .presentationCompactAdaptation(.popover)
+            #if os(iOS)
+            .sheet(isPresented: $showDate) {
+                DueDateSheet(date: Binding(get: { effectiveDue }, set: { picked = $0; pickedTouched = true }),
+                             hasTime: Binding(get: { effectiveHasTime }, set: { pickedHasTime = $0; pickedTouched = true }))
             }
+            #else
+            .popover(isPresented: $showDate, arrowEdge: .bottom) {
+                DueDateSheet(date: Binding(get: { effectiveDue }, set: { picked = $0; pickedTouched = true }),
+                             hasTime: Binding(get: { effectiveHasTime }, set: { pickedHasTime = $0; pickedTouched = true }))
+            }
+            #endif
             PriorityButton(priority: Binding(get: { effectivePriority }, set: { priority = $0 }), size: 13)
         }
         .padding(.horizontal, Space.m)

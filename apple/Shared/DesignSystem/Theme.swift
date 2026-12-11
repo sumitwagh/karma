@@ -32,29 +32,34 @@ extension Color {
     }
 }
 
-/// Semantic palette: quiet neutral surfaces, one blue accent, green for habits / success.
+/// Semantic palette, "soil & sage": warm paper surfaces, olive as the one accent,
+/// forest green for habits / success, earthy terracotta, turmeric and rust for warmth and warnings.
 /// Surfaces are flat; depth comes from tone, not shadows (cheaper to render, calmer to look at).
 enum Palette {
-    static let background = Color.dynamic(light: "FFFFFF", dark: "1E1E1E")
-    static let sidebar = Color.dynamic(light: "F6F6F7", dark: "232323")
-    static let rail = Color.dynamic(light: "EEEEF0", dark: "191919")
-    static let card = Color.dynamic(light: "F5F5F7", dark: "272727")
-    static let fill = Color.dynamic(light: "EFEFF1", dark: "2D2D2D")
-    static let selection = Color.dynamic(light: "E9EEFF", dark: "2C3245")
+    static let background = Color.dynamic(light: "FCFBF6", dark: "171A14")
+    static let sidebar = Color.dynamic(light: "F4F3EA", dark: "1C2019")
+    static let rail = Color.dynamic(light: "ECEADF", dark: "141712")
+    static let card = Color.dynamic(light: "F3F1E7", dark: "22261E")
+    static let fill = Color.dynamic(light: "EAE8DC", dark: "2A2F25")
+    static let selection = Color.dynamic(light: "E3EBD3", dark: "2E3A22")
 
-    static let ink = Color.dynamic(light: "1D1D1F", dark: "EDEDED")
-    static let inkSecondary = Color.dynamic(light: "86868B", dark: "8E8E93")
-    static let inkTertiary = Color.dynamic(light: "BDBDC2", dark: "5C5C60")
-    static let hairline = Color.dynamic(light: "ECECEE", dark: "2E2E2E")
+    static let ink = Color.dynamic(light: "1F2417", dark: "EEEFE6")
+    static let inkSecondary = Color.dynamic(light: "6E7263", dark: "9A9D8E")
+    static let inkTertiary = Color.dynamic(light: "B2B4A5", dark: "5E6256")
+    static let hairline = Color.dynamic(light: "E6E4D8", dark: "2C3027")
     /// Empty state for check-in dots / day circles: visible on cards in both appearances.
-    static let dotEmpty = Color.dynamic(light: "E4E4E8", dark: "3A3A3C")
+    static let dotEmpty = Color.dynamic(light: "DFDDCF", dark: "3A3E33")
 
-    static let accent = Color.dynamic(light: "4772FA", dark: "5C82FF")
-    static let success = Color.dynamic(light: "22A35A", dark: "34C772")
-    static let successSoft = Color.dynamic(light: "E3F5EA", dark: "1D3326")
-    static let flame = Color.dynamic(light: "F2711C", dark: "FF8A3D")
-    static let warning = Color.dynamic(light: "F5A524", dark: "FFB84D")
-    static let danger = Color.dynamic(light: "E5484D", dark: "FF5F5A")
+    static let accent = Color.dynamic(light: "4A6B12", dark: "9DBE5C")
+    static let success = Color.dynamic(light: "2F8F5B", dark: "4CC27E")
+    static let successSoft = Color.dynamic(light: "E1F0E3", dark: "1C3324")
+    static let flame = Color.dynamic(light: "D9662A", dark: "FF8A4C")
+    static let warning = Color.dynamic(light: "C9912A", dark: "E8B04A")
+    static let danger = Color.dynamic(light: "C2412D", dark: "FF6B57")
+    /// Low priority / informational: a calm river teal, distinct from the olive accent.
+    static let info = Color.dynamic(light: "2F7FA6", dark: "5AA9D0")
+    /// The brand's soil brown (top bars, the wordmark on light surfaces).
+    static let soil = Color.dynamic(light: "623619", dark: "D9B48F")
 
     // Kept for older call sites.
     static var canvas: Color { background }
@@ -65,7 +70,7 @@ enum Palette {
         switch p {
         case .high: danger
         case .medium: warning
-        case .low: accent
+        case .low: info
         case .none: inkTertiary
         }
     }
@@ -74,12 +79,12 @@ enum Palette {
         switch q {
         case .doFirst: danger
         case .schedule: warning
-        case .delegate: accent
+        case .delegate: info
         case .eliminate: success
         }
     }
 
-    static let swatches = ["4772FA", "22A35A", "F2711C", "E5484D", "8B5CF6", "EC4899", "0EA5E9", "F5A524", "64748B"]
+    static let swatches = ["4A6B12", "2F8F5B", "D9662A", "C2412D", "7E5BA6", "C75B8A", "2F7FA6", "C9912A", "6B6455"]
 }
 
 // MARK: - Spacing / radius (4-pt grid)
@@ -105,7 +110,8 @@ enum Radius {
 // MARK: - Typography
 
 extension Font {
-    static let display = Font.title.weight(.bold)
+    /// Large titles use the system serif (New York), echoing the brand's editorial headlines.
+    static let display = Font.system(.title, design: .serif).weight(.semibold)
     static let cardTitle = Font.headline
     static let groupHeader = Font.subheadline.weight(.semibold)
     static let rowTitle = Font.body

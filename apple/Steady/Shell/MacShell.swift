@@ -122,22 +122,43 @@ struct TasksWorkspace: View {
                 }
                 .frame(minWidth: 380, maxWidth: .infinity)
 
-                Rectangle().fill(Palette.hairline).frame(width: 1)
-
-                Group {
-                    if let id = app.selectedTaskID, let task = context.model(for: id) as? TaskItem, !task.isDeleted {
-                        TaskDetailView(task: task).id(id)
-                            .transition(.opacity)
-                    } else {
-                        EmptyState(icon: "square.and.pencil", title: "No task selected", message: "Select a task to see its details.", tint: Palette.inkTertiary)
-                    }
+                // Kanban boards get the full width; details open in an inspector instead.
+                if !isBoard {
+                    Rectangle().fill(Palette.hairline).frame(width: 1)
+                        .transition(.opacity)
+                    detail
+                        .frame(minWidth: 300, idealWidth: 380, maxWidth: 460)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
-                .frame(minWidth: 300, idealWidth: 380, maxWidth: 460)
-                .animation(Motion.crossFade, value: app.selectedTaskID)
+            }
+            .animation(Motion.gentle, value: isBoard)
+            .inspector(isPresented: Binding(
+                get: { isBoard && app.selectedTaskID != nil },
+                set: { if !$0 { app.selectedTaskID = nil } })) {
+                detail
+                    .inspectorColumnWidth(min: 320, ideal: 380, max: 480)
             }
             .navigationTitle("")
         }
         .navigationSplitViewStyle(.balanced)
+    }
+
+    /// True when the selected custom list is shown as a Kanban board.
+    private var isBoard: Bool {
+        guard case .custom(let id) = app.selection, let list = context.model(for: id) as? TaskList, !list.isDeleted else { return false }
+        return list.viewMode == .board
+    }
+
+    @ViewBuilder private var detail: some View {
+        Group {
+            if let id = app.selectedTaskID, let task = context.model(for: id) as? TaskItem, !task.isDeleted {
+                TaskDetailView(task: task).id(id)
+                    .transition(.opacity)
+            } else {
+                EmptyState(icon: "square.and.pencil", title: "No task selected", message: "Select a task to see its details.", tint: Palette.inkTertiary)
+            }
+        }
+        .animation(Motion.crossFade, value: app.selectedTaskID)
     }
 }
 

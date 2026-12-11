@@ -105,7 +105,7 @@ struct ManifestProvider: AppIntentTimelineProvider {
                      streak: ManifestMath.streak(m), affirmation: m.affirmation, pace: ManifestMath.pace(m).label)
     }
 
-    static let sample = ManifestSnap(id: UUID(), title: "Read 10 books", category: "Learning", icon: "book.fill", colorHex: "4772FA",
+    static let sample = ManifestSnap(id: UUID(), title: "Read 10 books", category: "Learning", icon: "book.fill", colorHex: "2F7FA6",
                                      progress: 0.4, percent: 40, progressText: "4 / 10 steps", daysLeft: 23, streak: 6,
                                      affirmation: "I make time for what feeds my mind.", pace: "On track")
 }

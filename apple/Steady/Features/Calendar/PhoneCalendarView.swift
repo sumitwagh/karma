@@ -1,11 +1,12 @@
-#if os(iOS)
 import SwiftUI
 import SwiftData
 
-/// iPhone calendar: a compact month or week grid with each day's habit progress,
-/// and an agenda for the selected day underneath (tasks, habits, events).
+/// Compact calendar (iPhone and Mac): a month or week grid that can fold to a single week,
+/// a row of habit check-ins for the selected day, and that day's agenda beside or below it.
 /// Every day is a real button, so past days can be opened and back-filled.
 struct PhoneCalendarView: View {
+    /// Mac only: switch to the full-window month calendar.
+    var onExpandFull: (() -> Void)? = nil
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Query(sort: \TaskItem.sortIndex) private var allTasks: [TaskItem]
@@ -18,40 +19,108 @@ struct PhoneCalendarView: View {
     @State private var openTask: TaskItem?
     @State private var adding = false
     @State private var events = CalendarEvents.shared
+    /// Folded to the selected week (TickTick-style). Persisted.
+    @AppStorage("calendar.collapsed") private var collapsed = false
+    @GestureState private var handleDrag: CGFloat = 0
 
     private var cal: Calendar { HabitMath.calendar }
     private var mode: CalendarMode { CalendarMode(rawValue: modeRaw) ?? .month }
     private var liveHabits: [Habit] { habits.filter { !$0.isArchived } }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            weekdayRow
-            grid
-                .gesture(swipe)
-                .padding(.bottom, Space.s)
-            Rectangle().fill(Palette.hairline).frame(height: 1)
-            Group {
-                if mode == .day {
-                    DayTimeline(day: selected, tasks: tasks(on: selected), events: dayEvents(selected),
-                                onSelect: { openTask = $0 }, onDrop: { _, _, _ in false })
-                } else {
-                    agenda
+        Group {
+            #if os(macOS)
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    calendarPanel
+                    Spacer(minLength: 0)
                 }
+                .frame(width: 440)
+                .background(Palette.sidebar)
+                Rectangle().fill(Palette.hairline).frame(width: 1)
+                detailPane
             }
-            .id(selected)
-            .transition(.asymmetric(insertion: .move(edge: direction > 0 ? .trailing : .leading).combined(with: .opacity),
-                                    removal: .opacity))
+            #else
+            VStack(spacing: 0) {
+                calendarPanel
+                Rectangle().fill(Palette.hairline).frame(height: 1)
+                detailPane
+            }
+            #endif
         }
         .background(Palette.background)
         .navigationTitle("")
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $openTask) { t in NavigationStack { TaskDetailView(task: t) }.presentationDetents([.medium, .large]) }
+        #else
+        .sheet(item: $openTask) { t in TaskDetailView(task: t).frame(width: 420, height: 560) }
+        #endif
         .sheet(isPresented: $adding) { NewTaskSheet(initialDate: selected) }
         .sensoryFeedback(.selection, trigger: selected)
         .task { if events.enabled { await events.requestAccess() } }
         .onAppear { page = pageStart(for: selected) }
         .onChange(of: modeRaw) { _, _ in withMotion(Motion.gentle) { page = pageStart(for: selected) } }
+    }
+
+    /// Header, weekday row, the grid (month, folded week or week), the fold handle and habit check-ins.
+    private var calendarPanel: some View {
+        VStack(spacing: 0) {
+            header
+            weekdayRow
+            grid
+                .gesture(swipe)
+                .padding(.bottom, Space.xs)
+            if mode == .month { foldHandle }
+            HabitCheckStrip(habits: habitsFor(selected), day: selected) { h in
+                let outcome = HabitActions.toggle(h, on: selected, in: context)
+                app.habitFeedback(outcome, habitName: h.name)
+            }
+        }
+    }
+
+    private var detailPane: some View {
+        Group {
+            if mode == .day {
+                DayTimeline(day: selected, tasks: tasks(on: selected), events: dayEvents(selected),
+                            onSelect: { openTask = $0 }, onDrop: { _, _, _ in false })
+            } else {
+                agenda
+            }
+        }
+        .id(selected)
+        .transition(.asymmetric(insertion: .move(edge: direction > 0 ? .trailing : .leading).combined(with: .opacity),
+                                removal: .opacity))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Drag up to fold the month to one week, down to unfold; or tap.
+    private var foldHandle: some View {
+        Button {
+            withMotion(Motion.gentle) { collapsed.toggle() }
+        } label: {
+            VStack(spacing: 3) {
+                Capsule().fill(Palette.inkTertiary.opacity(0.6)).frame(width: 36, height: 4)
+                Image(systemName: collapsed ? "chevron.compact.down" : "chevron.compact.up")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.inkTertiary)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 26)
+            .contentShape(Rectangle())
+            .offset(y: max(-8, min(8, handleDrag / 6)))
+        }
+        .buttonStyle(.plain)
+        .gesture(
+            DragGesture(minimumDistance: 6)
+                .updating($handleDrag) { v, state, _ in state = v.translation.height }
+                .onEnded { v in
+                    let fold = v.translation.height < -20, unfold = v.translation.height > 20
+                    if fold != collapsed && (fold || unfold) { withMotion(Motion.gentle) { collapsed = fold } }
+                }
+        )
+        .accessibilityLabel(collapsed ? "Show whole month" : "Show one week")
+        .help(collapsed ? "Show whole month" : "Fold to this week")
     }
 
     // MARK: Header
@@ -78,6 +147,15 @@ struct PhoneCalendarView: View {
                 .buttonStyle(.plain)
                 .background(Palette.fill, in: Capsule())
                 .fixedSize()
+                if let onExpandFull {
+                    Button(action: onExpandFull) {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(.plain)
+                    .background(Palette.fill, in: Circle())
+                    .help("Full calendar")
+                    .accessibilityLabel("Expand to full calendar")
+                }
             }
             Picker("View", selection: $modeRaw) {
                 ForEach(CalendarMode.allCases) { Text($0.rawValue).tag($0.rawValue) }
@@ -107,6 +185,7 @@ struct PhoneCalendarView: View {
 
     private var days: [Date] {
         if mode != .month { return HabitMath.week(containing: page) }
+        if collapsed { return HabitMath.week(containing: selected) }
         let monthStart = cal.dateInterval(of: .month, for: page)?.start ?? page
         let gridStart = cal.dateInterval(of: .weekOfYear, for: monthStart)?.start ?? monthStart
         let monthEnd = cal.date(byAdding: .month, value: 1, to: monthStart)!
@@ -126,12 +205,34 @@ struct PhoneCalendarView: View {
                               tall: mode != .month) {
                     select(day)
                 }
+                .contextMenu { habitMenu(for: day) }
             }
         }
         .padding(.horizontal, Space.s)
+        .animation(Motion.gentle, value: collapsed)
         .id(page)
         .transition(.asymmetric(insertion: .move(edge: direction > 0 ? .trailing : .leading).combined(with: .opacity),
                                 removal: .opacity))
+    }
+
+    /// Right-click / long-press a day to check habits off for it without leaving the grid.
+    @ViewBuilder private func habitMenu(for day: Date) -> some View {
+        let list = habitsFor(day)
+        if day > cal.startOfDay(for: .now) || list.isEmpty {
+            Text(list.isEmpty ? "No habits on this day" : "Habits can be checked once the day arrives")
+        } else {
+            Section(day.formatted(.dateTime.weekday(.wide).day().month())) {
+                ForEach(list) { h in
+                    Button {
+                        let outcome = HabitActions.toggle(h, on: day, in: context)
+                        app.habitFeedback(outcome, habitName: h.name)
+                    } label: {
+                        Label(h.name, systemImage: h.isDone(on: day, calendar: cal) ? "checkmark.circle.fill" : "circle")
+                    }
+                }
+            }
+        }
+        Button { select(day); adding = true } label: { Label("New Task on This Day", systemImage: "plus") }
     }
 
     private var swipe: some Gesture {
@@ -205,11 +306,19 @@ struct PhoneCalendarView: View {
                 }
             }
         }
+        #if os(iOS)
         .listStyle(.insetGrouped)
+        #else
+        .listStyle(.inset)
+        #endif
+        #if os(iOS)
         .listSectionSpacing(.compact)
+        #endif
         .scrollContentBackground(.hidden)
         .contentMargins(.top, 0, for: .scrollContent)
+        #if os(iOS)
         .contentMargins(.bottom, 90, for: .scrollContent)
+        #endif
     }
 
     private func agendaHeader(_ title: String, icon: String, count: String?) -> some View {
@@ -430,4 +539,56 @@ private struct CalendarHabitRow: View {
         return habit.frequency == .weekly ? "\(habit.weeklyTarget)× a week" : (habit.subtitle.isEmpty ? "Habit" : habit.subtitle)
     }
 }
-#endif
+
+
+/// The selected day's habits as tappable circles right under the calendar grid.
+private struct HabitCheckStrip: View {
+    let habits: [Habit]
+    let day: Date
+    let toggle: (Habit) -> Void
+
+    var body: some View {
+        let cal = HabitMath.calendar
+        let future = day > cal.startOfDay(for: .now)
+        if !habits.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Space.m) {
+                    ForEach(habits) { h in
+                        let done = h.isDone(on: day, calendar: cal)
+                        let tint = Color(hex: h.colorHex)
+                        let partial = h.goalType == .amount && !done ? Double(h.amount(on: day, calendar: cal)) / Double(max(1, h.dailyTarget)) : 0
+                        Button { toggle(h) } label: {
+                            VStack(spacing: 5) {
+                                ZStack {
+                                    Circle().fill(done ? tint : tint.opacity(0.12))
+                                    if partial > 0 {
+                                        Circle().trim(from: 0, to: partial)
+                                            .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                            .rotationEffect(.degrees(-90)).padding(1.5)
+                                    }
+                                    if done {
+                                        Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                                            .transition(.scale.combined(with: .opacity))
+                                    } else {
+                                        Icon(h.iconName, size: 16, weight: .semibold).foregroundStyle(tint)
+                                    }
+                                }
+                                .frame(width: 42, height: 42)
+                                .animation(Motion.snappy, value: done)
+                                Text(h.name).font(.caption2).lineLimit(1).foregroundStyle(done ? Palette.inkSecondary : Palette.ink)
+                                    .frame(width: 58)
+                            }
+                        }
+                        .buttonStyle(PressableStyle(scale: 0.88))
+                        .disabled(future)
+                        .opacity(future ? 0.4 : 1)
+                        .accessibilityLabel(done ? "Undo \(h.name)" : "Check in \(h.name)")
+                    }
+                }
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.s)
+            }
+            .transition(.opacity)
+        }
+    }
+}
