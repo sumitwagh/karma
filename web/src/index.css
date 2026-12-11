@@ -626,3 +626,53 @@ button.cal-day:active { transform: scale(0.88); }
 .save-status:hover { background: transparent; color: var(--ink2); }
 .save-status.off { color: var(--warning); }
 @keyframes savedPulse { 0% { color: var(--success); transform: scale(1.12); } 100% { transform: none; } }
+
+/* ——— Accounts & sync ——— */
+.auth-form { display: flex; flex-direction: column; gap: 12px; padding-top: 10px; }
+.auth-form p { margin: 0; line-height: 1.5; }
+.auth-lead { font-size: 14px; }
+.auth-field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.auth-field .field { height: 44px; font-size: 15px; color: var(--ink); font-weight: 400; }
+.auth-submit { height: 46px; font-size: 15px; border-radius: 12px; justify-content: center; width: 100%; }
+.auth-submit:disabled, .btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+.apple-btn { height: 46px; border-radius: 12px; width: 100%; justify-content: center; gap: 8px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; }
+.apple-btn:hover { background: color-mix(in srgb, var(--ink) 85%, var(--bg)); }
+.auth-or { display: flex; align-items: center; gap: 10px; color: var(--ink3); font-size: 12px; }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--hairline); }
+.auth-error { display: flex; gap: 8px; align-items: flex-start; color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; }
+.auth-error svg { flex: none; margin-top: 1px; }
+.auth-switch { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--ink2); }
+.link { color: var(--accent); font-weight: 600; font-size: inherit; padding: 0; }
+.link:hover { text-decoration: underline; }
+.auth-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 18px 6px 6px; color: var(--accent); }
+.auth-done h3 { margin: 0; color: var(--ink); font-size: 18px; }
+.auth-done p { margin: 0 0 6px; line-height: 1.5; }
+.legal-links a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.avatar { width: 48px; height: 48px; border-radius: 24px; background: linear-gradient(135deg, var(--accent), var(--soil)); color: white; display: grid; place-items: center; font-weight: 700; font-size: 20px; flex: none; }
+.account-cta .t { font-weight: 600; }
+.set-head { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink2); margin: 18px 4px 8px; }
+.danger-fill { background: var(--danger); }
+.danger-fill:hover { background: color-mix(in srgb, var(--danger) 88%, black); }
+.onb-signin { color: #f5f1e8; margin-top: 4px; }
+.onb-signin:hover { background: rgba(255, 255, 255, 0.08); }
+
+.cloud-status .save-status { position: relative; }
+.save-status.ok { color: var(--success); }
+.save-status.warn { color: var(--warning); }
+.save-status.bad { color: var(--danger); }
+.save-status.busy { color: var(--accent); }
+.pending-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--warning); box-shadow: 0 0 0 2px var(--rail, var(--bg)); }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.cloud-pop { left: calc(100% + 8px); right: auto; top: auto; bottom: 0; width: 260px; display: flex; flex-direction: column; gap: 8px; }
+.cloud-pop p { margin: 0; line-height: 1.45; }
+.cloud-pop .btn { align-self: flex-start; gap: 6px; }
+.cloud-pop-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.cloud-pop-head.ok { color: var(--success); } .cloud-pop-head.warn { color: var(--warning); } .cloud-pop-head.bad { color: var(--danger); } .cloud-pop-head.busy { color: var(--accent); }
+.cloud-pop-head b { color: var(--ink); }
+@media (max-width: 760px) {
+  .cloud-pop { left: auto; right: 0; bottom: auto; top: calc(100% + 6px); }
+  .set-row:has(> input.field) { flex-wrap: wrap; }
+  .set-row > input.field[style] { width: 100% !important; }
+}
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

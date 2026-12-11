@@ -21,6 +21,9 @@ let salt: Uint8Array | null = null;
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach(f => f()); };
 
+/** Manifest goals are encrypted and not in memory right now. */
+export const isVaultLocked = () => state.locked && getDB().settings.manifestLock;
+
 export function useVault() { return useSyncExternalStore(cb => { subs.add(cb); return () => subs.delete(cb); }, () => state); }
 
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));

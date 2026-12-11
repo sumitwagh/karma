@@ -3,7 +3,6 @@ import SwiftData
 
 enum AppGroup {
     static let id = "group.com.sumitwagh.steady"
-    static let cloudContainer = "iCloud.com.sumitwagh.steady"
 
     /// Shared UserDefaults for app ↔ widget state (focus timer, settings).
     static var defaults: UserDefaults { UserDefaults(suiteName: id) ?? .standard }
@@ -34,13 +33,9 @@ enum Persistence {
     /// True if the on-disk store couldn't be opened and we're running from memory (don't mark seeding done).
     nonisolated(unsafe) static var usedMemoryFallback = false
 
-    /// CloudKit traps (rather than throwing) when the app lacks the iCloud entitlement, e.g. in
-    /// unsigned CI / command-line builds. Those builds stamp "NO" into Info.plist, so we stay local.
-    static var cloudKitAvailable: Bool {
-        (Bundle.main.object(forInfoDictionaryKey: "SteadyCloudKitEnabled") as? String)?.uppercased() != "NO"
-    }
-
-    /// - Parameter cloud: the main app mirrors to CloudKit; widgets read the same store locally.
+    /// The local store. Data syncs through the Karma account (Steady/Cloud), not CloudKit, so the
+    /// same store works for guests, signed-in users and the widgets.
+    /// - Parameter cloud: kept for call-site compatibility; the store is always local.
     static func makeContainer(cloud: Bool, inMemory: Bool = false) -> ModelContainer {
         let schema = Schema(SteadySchema.models)
         let config: ModelConfiguration
@@ -50,15 +45,12 @@ enum Persistence {
             config = ModelConfiguration(
                 schema: schema,
                 url: AppGroup.storeURL,
-                cloudKitDatabase: cloud && SyncPreferences.iCloudEnabled && cloudKitAvailable ? .private(AppGroup.cloudContainer) : .none
+                cloudKitDatabase: .none
             )
         }
         do {
             return try ModelContainer(for: schema, configurations: [config])
         } catch {
-            // CloudKit can refuse to start (no account / not provisioned). Stay offline-first.
-            let local = ModelConfiguration(schema: schema, url: AppGroup.storeURL, cloudKitDatabase: .none)
-            if let container = try? ModelContainer(for: schema, configurations: [local]) { return container }
             // The shared location isn't usable: keep data on disk in the app's own folder rather than in memory.
             let own = ModelConfiguration(schema: schema, url: AppGroup.fallbackStoreURL, cloudKitDatabase: .none)
             if let container = try? ModelContainer(for: schema, configurations: [own]) { return container }
@@ -67,13 +59,5 @@ enum Persistence {
             // swiftlint:disable:next force_try
             return try! ModelContainer(for: schema, configurations: [memory])
         }
-    }
-}
-
-enum SyncPreferences {
-    private static let key = "sync.iCloudEnabled"
-    static var iCloudEnabled: Bool {
-        get { AppGroup.defaults.object(forKey: key) as? Bool ?? true }
-        set { AppGroup.defaults.set(newValue, forKey: key) }
     }
 }

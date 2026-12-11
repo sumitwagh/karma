@@ -138,6 +138,14 @@ export function update(fn: (d: DB) => DB) {
   listeners.forEach(l => l());
 }
 
+/** Called after every change to the data, from this tab or another one. */
+export function subscribe(cb: () => void) { listeners.add(cb); return () => { listeners.delete(cb); }; }
+
+/** An empty store for a fresh account or after signing out. Display settings are kept. */
+export function emptyDB(settings: Settings = db.settings): DB {
+  return { version: 1, tasks: [], lists: [], habits: [], focus: [], countdowns: [], manifestations: [], settings: { ...settings, onboarded: true } };
+}
+
 export function useDB<T>(select: (d: DB) => T): T {
   return useSyncExternalStore(
     cb => { listeners.add(cb); return () => listeners.delete(cb); },

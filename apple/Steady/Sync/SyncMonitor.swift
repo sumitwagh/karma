@@ -1,10 +1,10 @@
 import SwiftUI
 import Network
-import CoreData
 import Observation
 
-/// Watches connectivity + CloudKit mirroring events and exposes a single calm status.
-/// SwiftData writes go to the local store first (offline-first); CloudKit catches up when online.
+/// The single sync status shown across the app. Connectivity comes from NWPathMonitor; the
+/// Karma account sync engine (CloudSync) reports pushes, pulls and errors. Writes always go to
+/// the local store first (offline-first), so "offline" never means "not saved".
 @MainActor
 @Observable
 final class SyncMonitor {
@@ -37,67 +37,64 @@ final class SyncMonitor {
 
     private(set) var status: Status = .localOnly
     private(set) var isOnline = true
+    /// Local edits not yet uploaded.
+    private(set) var pending = 0
+    /// Signed in to a Karma account (otherwise data is on this device only).
+    private(set) var accountActive = false
+    private(set) var lastSync: Date?
     private var monitor: NWPathMonitor?
-    private var inFlight = 0
-    private var lastSync: Date?
+    /// Called when connectivity returns, so the engine can upload what was saved offline.
+    var onOnline: (() -> Void)?
 
     func start() {
         guard monitor == nil else { return }
-        refreshBaseline()
-
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
             Task { @MainActor in self?.setOnline(online) }
         }
-        monitor.start(queue: DispatchQueue(label: "steady.network"))
+        monitor.start(queue: DispatchQueue(label: "karma.network"))
         self.monitor = monitor
-
-        NotificationCenter.default.addObserver(
-            forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil, queue: .main
-        ) { [weak self] note in
-            guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
-                    as? NSPersistentCloudKitContainer.Event else { return }
-            let finished = event.endDate != nil
-            let failed = event.error != nil
-            let message = event.error?.localizedDescription ?? ""
-            let end = event.endDate
-            MainActor.assumeIsolated { self?.handle(finished: finished, failed: failed, message: message, end: end) }
-        }
-    }
-
-    func refreshBaseline() {
-        if !SyncPreferences.iCloudEnabled || !Persistence.cloudKitAvailable || FileManager.default.ubiquityIdentityToken == nil {
-            status = .localOnly
-        } else if !isOnline {
-            status = .offline
-        } else {
-            status = .synced(lastSync ?? .now)
-        }
     }
 
     private func setOnline(_ online: Bool) {
+        let cameBack = online && !isOnline
         isOnline = online
-        withMotion(Motion.gentle) { refreshBaseline() }
+        withMotion(Motion.gentle) {
+            if !accountActive { status = .localOnly }
+            else if !online { status = .offline }
+            else if status == .offline { status = .synced(lastSync ?? .now) }
+        }
+        if cameBack { onOnline?() }
     }
 
-    private func handle(finished: Bool, failed: Bool, message: String, end: Date?) {
-        guard SyncPreferences.iCloudEnabled else { return }
-        withMotion(Motion.gentle) {
-            if !finished {
-                inFlight += 1
-                status = .syncing
-            } else {
-                inFlight = max(0, inFlight - 1)
-                if failed {
-                    status = isOnline ? .error(message) : .offline
-                } else if inFlight == 0 {
-                    lastSync = end ?? .now
-                    status = .synced(lastSync ?? .now)
-                }
-            }
-        }
+    // ——— Reported by CloudSync ———
+
+    func accountChanged(active: Bool) {
+        accountActive = active
+        withMotion(Motion.gentle) { status = active ? (isOnline ? .syncing : .offline) : .localOnly }
+        if !active { pending = 0 }
     }
+
+    func began() {
+        guard accountActive else { return }
+        withMotion(Motion.gentle) { status = isOnline ? .syncing : .offline }
+    }
+
+    func finished(pending: Int) {
+        guard accountActive else { return }
+        self.pending = pending
+        lastSync = .now
+        withMotion(Motion.gentle) { status = .synced(.now) }
+    }
+
+    func failed(_ message: String, offline: Bool, pending: Int) {
+        guard accountActive else { return }
+        self.pending = pending
+        withMotion(Motion.gentle) { status = offline || !isOnline ? .offline : .error(message) }
+    }
+
+    func updatePending(_ n: Int) { pending = n }
 }
 
 /// Sync status (TickTick-style): spins while syncing, bounces on success, red on failure,
@@ -171,7 +168,7 @@ private struct SyncDetails: View {
                 .foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             #if os(macOS)
-            SettingsLink { Text("Sync settings…") }
+            SettingsLink { Text(sync.accountActive ? "Account & sync…" : "Sign in…") }
                 .buttonStyle(.link)
             #endif
         }
@@ -181,11 +178,14 @@ private struct SyncDetails: View {
 
     private var detail: String {
         switch sync.status {
-        case .syncing: "Sending and receiving your latest changes through iCloud."
-        case .synced(let date): "Everything is up to date. Last synced \(date.formatted(.relative(presentation: .named)))."
-        case .error(let message): "Sync paused: \(message.isEmpty ? "iCloud reported a problem" : message). Your changes are safe on this Mac and will sync when it clears."
-        case .offline: "You're offline. Changes are saved on this device and will sync when you're back online."
-        case .localOnly: "iCloud sync is off (or no iCloud account is signed in), so your data stays on this device."
+        case .syncing: "Sending and receiving your latest changes."
+        case .synced(let date):
+            sync.pending > 0
+                ? "\(sync.pending) change\(sync.pending == 1 ? "" : "s") waiting to upload. Last synced \(date.formatted(.relative(presentation: .named)))."
+                : "Everything is up to date across your devices. Last synced \(date.formatted(.relative(presentation: .named)))."
+        case .error(let message): "Sync paused: \(message.isEmpty ? "the server reported a problem" : message). Your changes are safe on this device and will sync when it clears."
+        case .offline: "You're offline. Keep working: changes are saved on this device and upload automatically when you're back online."
+        case .localOnly: "You're using Karma without an account, so your data stays on this device. Sign in to sync with your other devices and the web."
         }
     }
 }

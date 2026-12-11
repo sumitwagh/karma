@@ -1,9 +1,12 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { BarChart3, Calendar, CheckSquare, CloudOff, HardDriveDownload, Leaf, Plus, Settings as Gear, Sparkles, Timer, X } from 'lucide-react';
+import { BarChart3, Calendar, CheckSquare, Leaf, Plus, Settings as Gear, Sparkles, Timer, X } from 'lucide-react';
 import { actions, useDB } from './lib/store';
 import { play } from './lib/sound';
 import { KarmaAppIcon, KarmaMark } from './components/ui';
 import { CelebrationOverlay, Toasts } from './components/Overlays';
+import { AuthSheet, CloudStatus, MergeDialog, RecoverySheet } from './views/Account';
+import { initAuth, openAuth } from './cloud/auth';
+import { cloudConfigured } from './cloud/config';
 import { SMART, TaskDetail, TasksView, listCount, type ListSel } from './views/Tasks';
 import { HabitsView } from './views/Habits';
 import { CalendarView } from './views/Calendar';
@@ -57,6 +60,9 @@ export default function App() {
   const tasks = useDB(d => d.tasks);
   const badgeOn = useDB(d => d.settings.badge);
 
+  // Accounts & sync: restores a saved session and handles email links (confirm / reset).
+  useEffect(() => { initAuth(); }, []);
+
   // App-icon badge for the installed web app (Chrome/Edge/Safari PWAs): today + overdue.
   useEffect(() => {
     const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
@@ -108,7 +114,7 @@ export default function App() {
         ))}
         <div className="spacer" />
         {timer.running && <button className="rail-btn" title="Focus running" onClick={() => go('focus')} style={{ fontSize: 10, fontWeight: 700, color: 'var(--flame)', width: 46 }}>{fmtTime(timer.remaining)}</button>}
-        <SaveStatus />
+        <CloudStatus />
         <button className={`rail-btn ${view === 'settings' ? 'active' : ''}`} title="Settings" aria-label="Settings" onClick={() => go('settings')}><Gear size={19} /></button>
       </nav>
 
@@ -150,26 +156,10 @@ export default function App() {
       <CelebrationOverlay />
       <Toasts />
       {!onboarded && <Onboarding />}
+      <AuthSheet />
+      <RecoverySheet />
+      <MergeDialog />
     </div>
-  );
-}
-
-/** Where data lives on the web: this browser. Shows saving, saved and offline states. */
-function SaveStatus() {
-  const db = useDB(d => d);
-  const [online, setOnline] = useState(navigator.onLine);
-  const [pulse, setPulse] = useState(0);
-  useEffect(() => {
-    const on = () => setOnline(true), off = () => setOnline(false);
-    addEventListener('online', on); addEventListener('offline', off);
-    return () => { removeEventListener('online', on); removeEventListener('offline', off); };
-  }, []);
-  useEffect(() => { setPulse(p => p + 1); }, [db]);
-  const label = online ? 'Saved on this device (the web version doesn’t sync with iCloud)' : 'Offline: everything is still saved on this device';
-  return (
-    <span className={`rail-btn save-status ${online ? '' : 'off'}`} title={label} aria-label={label} role="status" key={pulse}>
-      {online ? <HardDriveDownload size={17} /> : <CloudOff size={17} />}
-    </span>
   );
 }
 
@@ -263,6 +253,11 @@ function Onboarding() {
         <button className="btn primary" onClick={() => { play('tap'); if (i < pages.length - 1) setI(i + 1); else { actions.setSettings({ onboarded: true }); play('success', true); } }}>
           {i < pages.length - 1 ? 'Continue' : 'Begin'}
         </button>
+        {i === pages.length - 1 && cloudConfigured && (
+          <button className="btn ghost onb-signin" onClick={() => { actions.setSettings({ onboarded: true }); openAuth('signin'); }}>
+            I already have an account
+          </button>
+        )}
       </div>
     </div>
   );

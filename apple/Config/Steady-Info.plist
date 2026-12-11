@@ -15,14 +15,14 @@
 			</array>
 		</dict>
 	</array>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-	</array>
 	<key>SteadyDebugRoute</key>
 	<string>$(STEADY_DEBUG_ROUTE)</string>
-	<key>SteadyCloudKitEnabled</key>
-	<string>$(CODE_SIGNING_ALLOWED)</string>
+	<key>KarmaSupabaseRef</key>
+	<string>$(SUPABASE_PROJECT_REF)</string>
+	<key>KarmaSupabaseKey</key>
+	<string>$(SUPABASE_PUBLISHABLE_KEY)</string>
+	<key>KarmaWebHost</key>
+	<string>$(KARMA_WEB_HOST)</string>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<false/>
 </dict>

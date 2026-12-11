@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		5D0000000000000000000016 /* SteadyWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5D0000000000000000000002 /* SteadyWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5D000000000000000000002C /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 5D000000000000000000002B /* Supabase */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,6 +43,7 @@
 		5D0000000000000000000026 /* Steady-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Steady-Info.plist"; sourceTree = "<group>"; };
 		5D0000000000000000000027 /* SteadyWidgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "SteadyWidgets-Info.plist"; sourceTree = "<group>"; };
 		5D0000000000000000000028 /* DESIGN.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = DESIGN.md; sourceTree = "<group>"; };
+		5D000000000000000000002D /* Karma.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Karma.xcconfig; sourceTree = "<group>"; };
 		5D0000000000000000000029 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -56,6 +58,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5D000000000000000000002C /* Supabase in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -89,6 +92,7 @@
 				5D0000000000000000000025 /* SteadyWidgets.entitlements */,
 				5D0000000000000000000026 /* Steady-Info.plist */,
 				5D0000000000000000000027 /* SteadyWidgets-Info.plist */,
+				5D000000000000000000002D /* Karma.xcconfig */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -125,6 +129,7 @@
 			);
 			name = Steady;
 			packageProductDependencies = (
+				5D000000000000000000002B /* Supabase */,
 			);
 			productName = Steady;
 			productReference = 5D0000000000000000000001 /* Karma.app */;
@@ -180,6 +185,9 @@
 			);
 			mainGroup = 5D0000000000000000000006;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5D000000000000000000002A /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5D0000000000000000000007 /* Products */;
 			projectDirPath = "";
@@ -295,13 +303,13 @@
 		};
 		5D0000000000000000000020 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5D000000000000000000002D /* Karma.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/Steady.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -333,7 +341,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sumitwagh.steady;
 				PRODUCT_MODULE_NAME = Steady;
 				PRODUCT_NAME = Karma;
@@ -350,13 +357,13 @@
 		};
 		5D0000000000000000000021 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5D000000000000000000002D /* Karma.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/Steady.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -388,7 +395,6 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sumitwagh.steady;
 				PRODUCT_MODULE_NAME = Steady;
 				PRODUCT_NAME = Karma;
@@ -405,12 +411,12 @@
 		};
 		5D0000000000000000000022 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5D000000000000000000002D /* Karma.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = Config/SteadyWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -427,7 +433,6 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sumitwagh.steady.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
@@ -441,12 +446,12 @@
 		};
 		5D0000000000000000000023 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5D000000000000000000002D /* Karma.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = Config/SteadyWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -463,7 +468,6 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sumitwagh.steady.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
@@ -476,6 +480,25 @@
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5D000000000000000000002A /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.53.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5D000000000000000000002B /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5D000000000000000000002A /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCConfigurationList section */
 		5D000000000000000000000D /* Build configuration list for PBXNativeTarget "Steady" */ = {

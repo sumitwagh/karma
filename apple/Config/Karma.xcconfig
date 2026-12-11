@@ -1,0 +1,18 @@
+// Karma build settings shared by the app and widget targets.
+//
+// Release: bump CURRENT_PROJECT_VERSION for every TestFlight / App Store upload, and
+// MARKETING_VERSION for each user-facing release (1.0, 1.0.1, 1.1 …).
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1
+
+// Cloud backend (Supabase). Both values are public by design: the publishable key only
+// allows what Row Level Security permits. Never put a service-role key here.
+// The project ref is the subdomain of https://<ref>.supabase.co ("//" can't appear in xcconfig).
+SUPABASE_PROJECT_REF =
+SUPABASE_PUBLISHABLE_KEY =
+
+// Host of the Karma website (account emails, privacy policy, terms, support).
+KARMA_WEB_HOST = karma-seven-pink.vercel.app
+
+// Optional local overrides that aren't committed (e.g. a separate dev project).
+#include? "Karma.local.xcconfig"

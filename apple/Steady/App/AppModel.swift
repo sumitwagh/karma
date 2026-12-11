@@ -138,6 +138,7 @@ final class AppModel {
     let focus = FocusEngine()
     let sync = SyncMonitor()
     let auth = AuthService()
+    let cloud: CloudSync
     let vault = ManifestVault()
 
     var hasOnboarded: Bool {
@@ -148,6 +149,7 @@ final class AppModel {
     let debugRoute: String
 
     init() {
+        cloud = CloudSync(monitor: sync)
         hasOnboarded = UserDefaults.standard.bool(forKey: "app.hasOnboarded")
         #if DEBUG
         debugRoute = (Bundle.main.object(forInfoDictionaryKey: "SteadyDebugRoute") as? String) ?? ""
@@ -170,7 +172,10 @@ final class AppModel {
         started = true
         focus.attach(context: context, app: self)
         sync.start()
-        auth.refreshCredentialState()
+        cloud.attach(context: context)
+        cloud.onSettingsApplied = { [weak self] in self?.focus.settings = FocusStore.settings }
+        auth.cloud = cloud
+        auth.start()
         badgeContext = context
         AppBadge.refresh(context)
         // Keep the icon badge in step with local edits, iCloud imports and the date rolling over.
@@ -192,6 +197,7 @@ final class AppModel {
         case .background: refreshBadgeSoon(); vault.appMovedToBackground()
         default: break
         }
+        cloud.scenePhaseChanged(phase)
     }
 
     /// Debounced so a burst of saves (or a big iCloud import) updates the badge once.

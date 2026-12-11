@@ -199,6 +199,8 @@ private struct OnboardingIllustration: View {
 private struct SignInPage: View {
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var scheme
+    @State private var emailSheet: AuthService.Sheet?
+    @State private var error: String?
 
     var body: some View {
         VStack(spacing: Space.xl) {
@@ -208,20 +210,33 @@ private struct SignInPage: View {
             }
             VStack(spacing: Space.s) {
                 Text("Make it yours").font(.title.weight(.bold)).foregroundStyle(Palette.ink)
-                Text("Sign in to personalise Karma. Your data stays in your iCloud either way.")
+                Text("Sign in to keep your tasks, habits and goals in sync on iPhone, iPad, Mac and the web. Or continue without an account and keep everything on this device.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Palette.inkSecondary)
             }
             VStack(spacing: Space.m) {
-                SignInWithAppleButton(.continue) { request in
-                    request.requestedScopes = [.fullName]
-                } onCompletion: { result in
-                    let created = app.auth.handle(result)
-                    if case .signedIn = app.auth.state { finish(created ? .accountCreated : .onboardingComplete) }
+                if app.auth.isAvailable {
+                    SignInWithAppleButton(.continue) { request in
+                        app.auth.prepare(request)
+                    } onCompletion: { result in
+                        Task {
+                            do {
+                                let created = try await app.auth.completeApple(result)
+                                if app.auth.isSignedIn { finish(created ? .accountCreated : .onboardingComplete) }
+                            } catch { self.error = error.localizedDescription }
+                        }
+                    }
+                    .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+                    .frame(height: 50)
+                    .clipShape(.rect(cornerRadius: 14, style: .continuous))
+
+                    Button("Sign in or sign up with email") { emailSheet = .signIn }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
                 }
-                .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
-                .frame(height: 50)
-                .clipShape(.rect(cornerRadius: 14, style: .continuous))
+                if let error {
+                    Text(error).font(.footnote).foregroundStyle(Palette.danger).multilineTextAlignment(.center)
+                }
 
                 Button("Continue without account") {
                     app.auth.continueAsGuest()
@@ -233,8 +248,11 @@ private struct SignInPage: View {
                 .padding(.vertical, Space.s)
             }
             .frame(maxWidth: 380)
+            LegalLinks()
         }
         .padding(.horizontal, Space.xl)
+        .sheet(item: $emailSheet) { mode in EmailAuthSheet(initial: mode) }
+        .onChange(of: app.auth.isSignedIn) { _, on in if on && !app.hasOnboarded { finish(.onboardingComplete) } }
     }
 
     private func finish(_ c: Celebration) {

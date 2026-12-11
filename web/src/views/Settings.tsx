@@ -7,6 +7,9 @@ import { celebrate, toast } from '../lib/feedback';
 import { MILESTONES } from '../lib/habits';
 import { KarmaAppIcon, Segmented, Stepper, Switch } from '../components/ui';
 import { StatsView } from './Stats';
+import { AccountPane, LegalLinks } from './Account';
+import { allowBulkChange } from '../cloud/sync';
+import { useAuth } from '../cloud/auth';
 
 type Pane = 'account' | 'stats' | 'appearance' | 'sounds' | 'tasks' | 'habits' | 'manifest' | 'focus' | 'data' | 'about';
 const PANES: { id: Pane; name: string; icon: typeof User; color: string }[] = [
@@ -32,23 +35,13 @@ export function SettingsView() {
   const s = useDB(d => d.settings);
   const [pane, setPane] = useState<Pane>('account');
   const file = useRef<HTMLInputElement>(null);
+  const signedIn = !!useAuth().user;
+  const where = signedIn ? 'in your account, on every device' : 'in this browser';
   const [notif, setNotif] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
 
   const body = () => {
     switch (pane) {
-      case 'account': return (
-        <>
-          <div className="set-group">
-            <div className="set-row">
-              <div style={{ width: 48, height: 48, borderRadius: 24, background: 'linear-gradient(135deg, #4A6B12, #623619)', color: 'white', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 20, flex: 'none' }}>
-                {(s.name || 'K')[0].toUpperCase()}
-              </div>
-              <div className="t"><input className="field" value={s.name} placeholder="Your name" onChange={e => actions.setSettings({ name: e.target.value })} aria-label="Your name" /></div>
-            </div>
-          </div>
-          <div className="set-foot">Your data lives in this browser only. Use Data › Export to back it up or move it to another browser.</div>
-        </>
-      );
+      case 'account': return <AccountPane localName={s.name} setLocalName={v => actions.setSettings({ name: v })} />;
       case 'stats': return <StatsView embedded />;
       case 'appearance': return (
         <div className="set-group">
@@ -122,20 +115,20 @@ export function SettingsView() {
                 a.click();
               }}>Export</button>
             </Row>
-            <Row title="Import backup" sub="Replaces the data in this browser">
+            <Row title="Import backup" sub={`Replaces the data ${where}`}>
               <button className="btn sm" onClick={() => file.current?.click()}>Import</button>
               <input ref={file} type="file" accept="application/json" hidden onChange={async e => {
                 const f = e.target.files?.[0]; if (!f) return;
-                try { actions.importJSON(await f.text()); toast('Backup imported'); } catch { toast('That file isn’t a Karma backup'); }
+                try { allowBulkChange(); actions.importJSON(await f.text()); toast('Backup imported'); } catch { toast('That file isn’t a Karma backup'); }
                 e.target.value = '';
               }} />
             </Row>
-            <Row title="Load sample data" sub="Replaces your tasks and habits with examples"><button className="btn sm" onClick={() => { if (confirm('Replace your data with sample data?')) actions.loadSample(); }}>Load</button></Row>
+            <Row title="Load sample data" sub={`Replaces your tasks and habits ${where} with examples`}><button className="btn sm" onClick={() => { if (confirm(`Replace your data ${where} with sample data?`)) { allowBulkChange(); actions.loadSample(); } }}>Load</button></Row>
             <Row title="Replay onboarding"><button className="btn sm" onClick={() => actions.setSettings({ onboarded: false })}>Replay</button></Row>
           </div>
           <div className="set-group">
-            <Row title="Delete all data" sub="Removes every task, habit and focus session in this browser">
-              <button className="btn sm danger" onClick={() => { if (confirm('Delete everything? This cannot be undone.')) { actions.resetAll(); toast('All data deleted'); } }}>Delete</button>
+            <Row title="Delete all data" sub={`Removes every task, habit and focus session ${where}`}>
+              <button className="btn sm danger" onClick={() => { if (confirm(`Delete everything ${where}? This cannot be undone.`)) { allowBulkChange(); actions.resetAll(); toast('All data deleted'); } }}>Delete</button>
             </Row>
           </div>
         </>
@@ -150,6 +143,7 @@ export function SettingsView() {
             <div className="tiny muted" style={{ marginTop: 6 }}>Bhagavad Gita 2.47</div>
           </div>
           <div style={{ color: 'var(--saffron-deep)', fontWeight: 600, fontSize: 14 }}>{TAGLINE}</div>
+          <LegalLinks />
         </div>
       );
     }

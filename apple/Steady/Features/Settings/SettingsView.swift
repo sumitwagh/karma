@@ -17,7 +17,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .manifest: "Manifest & Privacy"
         case .focus: "Focus"
         case .calendar: "Calendar"
-        case .sync: "iCloud Sync"
+        case .sync: "Sync"
         case .data: "Data"
         case .about: "About Karma"
         }
@@ -33,7 +33,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .manifest: "lock.shield"
         case .focus: "timer"
         case .calendar: "calendar"
-        case .sync: "icloud"
+        case .sync: "arrow.triangle.2.circlepath"
         case .data: "externaldrive"
         case .about: "info.circle"
         }
@@ -159,8 +159,8 @@ private struct AccountHeader: View {
     }
     private var accountLine: String {
         switch app.auth.state {
-        case .signedIn: "Signed in with Apple"
-        case .guest: "Using Karma without an account"
+        case .signedIn: app.auth.email ?? "Signed in"
+        case .guest: "Not signed in · Tap to sync your devices"
         case .signedOut: "Not signed in"
         }
     }
@@ -183,10 +183,8 @@ struct SettingsPaneView: View {
     @State private var lockOn = ManifestPrivacy.isLockEnabled
     @State private var autoLock = ManifestPrivacy.autoLockMinutes
     @State private var hideWidgets = ManifestPrivacy.widgetPreference
-    @State private var iCloud = SyncPreferences.iCloudEnabled
     @State private var events = CalendarEvents.shared
     @State private var confirmReset = false
-    @State private var confirmSignOut = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -201,36 +199,17 @@ struct SettingsPaneView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .confirmationDialog("Delete everything?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Delete All Data", role: .destructive) {
+                app.cloud.allowBulkUntil = .now.addingTimeInterval(30)
                 SeedData.removeAll(context)
                 WidgetCenter.shared.reloadAllTimelines()
             }
-        } message: { Text("This removes tasks, habits, focus history and countdowns on all your devices.") }
-        .confirmationDialog("Sign out of Karma?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-            Button("Sign Out", role: .destructive) { app.auth.signOut() }
-        } message: { Text("You'll keep using Karma as a guest. Your data stays in your iCloud.") }
+        } message: { Text(app.auth.isSignedIn ? "This removes tasks, habits, focus history, countdowns and goals from your account on every device." : "This removes tasks, habits, focus history, countdowns and goals from this device.") }
     }
 
     @ViewBuilder private var content: some View {
         switch pane {
         case .account:
-            group {
-                AccountHeader()
-                Divider()
-                if case .signedIn = app.auth.state {
-                    Button("Sign Out", role: .destructive) { confirmSignOut = true }
-                } else {
-                    SignInWithAppleButton(.signIn) { request in
-                        request.requestedScopes = [.fullName]
-                    } onCompletion: { result in
-                        app.auth.handle(result)
-                    }
-                    .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
-                    .frame(height: 40)
-                    .frame(maxWidth: 320)
-                    .clipShape(.rect(cornerRadius: 10, style: .continuous))
-                }
-            }
-            footnote("Your data lives in your private iCloud. An account only personalises Karma.")
+            AccountSettings()
 
         case .statistics:
             StatisticsView()
@@ -316,18 +295,16 @@ struct SettingsPaneView: View {
 
         case .sync:
             group {
-                Toggle("Sync with iCloud", isOn: $iCloud)
-                    .onChange(of: iCloud) { _, on in SyncPreferences.iCloudEnabled = on; app.sync.refreshBaseline() }
-                Divider()
                 HStack { Text("Status"); Spacer(); SyncIndicator() }
             }
-            footnote("Karma saves everything on this device first and syncs through your private iCloud database. Changing this takes effect next launch.")
+            footnote("Karma saves everything on this device first, so it works offline. Signed in, it syncs with your Karma account on iPhone, iPad, Mac and the web.")
 
         case .data:
             group {
                 Button("Replay onboarding") { app.hasOnboarded = false }
                 Divider()
                 Button("Load sample data") {
+                    app.cloud.allowBulkUntil = .now.addingTimeInterval(30)
                     SeedData.seed(context)
                     SeedData.seedManifestations(context)
                     try? context.save()
