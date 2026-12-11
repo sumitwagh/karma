@@ -98,6 +98,7 @@ final class AuthService {
     private func signedOutLocally(uid: String?) {
         cloud?.wipeLocal(uid: uid)
         userID = nil; email = nil; profile = nil; provider = "email"
+        UserDefaults.standard.removeObject(forKey: nameKey)
         UserDefaults.standard.set(true, forKey: guestKey)
         withMotion(Motion.gentle) { state = .guest }
     }

@@ -43,7 +43,12 @@ export function AuthSheet() {
   const [name, setName] = useState('');
   const [sent, setSent] = useState<null | 'confirm' | 'reset'>(null);
   const { busy, error, setError, run } = useBusy();
-  useEffect(() => { setError(null); setSent(null); }, [sheet, setError]);
+  useEffect(() => {
+    setError(null); setSent(null);
+    // Never keep a typed password around once the sheet closes or switches mode.
+    setPassword('');
+    if (!sheet) setName('');
+  }, [sheet, setError]);
   if (!sheet) return null;
 
   const title = sheet === 'signup' ? 'Create your account' : sheet === 'forgot' ? 'Reset your password' : 'Sign in to Karma';

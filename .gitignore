@@ -6,3 +6,7 @@ apple/build-logs/
 xcuserdata/
 *.xcuserstate
 .vercel
+.env
+.env.local
+.env.*.local
+apple/Config/Karma.local.xcconfig

@@ -542,5 +542,5 @@ export async function wipeLocal(uid: string | null) {
   if (uid) await idbDel(`sync:${uid}`).catch(() => undefined);
   localStorage.removeItem(OWNER_KEY);
   localStorage.removeItem('karma.manifest.vault');
-  update(d => emptyDB({ ...d.settings, manifestLock: false }));
+  update(d => emptyDB({ ...d.settings, manifestLock: false, name: '' }));
 }
