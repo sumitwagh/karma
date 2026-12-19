@@ -93,6 +93,10 @@ final class TaskList {
     var sortIndex: Double = 0
     var viewModeRaw: Int = ListViewMode.list.rawValue
     var createdAt: Date = Date()
+    /// Locked list: all of its tasks are encrypted and hidden until unlocked (see LockService).
+    var isLocked: Bool = false
+    /// The lock was set at some point (so "locked: false" is synced when it's removed).
+    var lockTouched: Bool = false
 
     @Relationship(deleteRule: .cascade, inverse: \TaskItem.list)
     var tasks: [TaskItem]? = []
@@ -167,6 +171,19 @@ final class TaskItem {
     var isUrgent: Bool = false
     var bucketRaw: Int = Bucket.inbox.rawValue
 
+    /// Locked on its own (title stays visible; notes and checklist are encrypted).
+    var isLocked: Bool = false
+    /// The lock was set at some point (so "locked: false" and "sealed: null" sync when it's removed).
+    var lockTouched: Bool = false
+    /// Encrypted private content ("k1.…" blob, shared with the web app) while protected.
+    var sealedBlob: String?
+    /// "task" (notes + checklist) or "list" (everything; its list is locked).
+    var sealScope: String?
+    /// The content is only available encrypted right now; the plain fields are blank.
+    var isVeiled: Bool = false
+    /// Encrypted fields from other apps this one doesn't show, as JSON, so re-encrypting keeps them.
+    var sealedExtra: String = ""
+
     var list: TaskList?
     var section: ListSection?
     var tags: [Tag]? = []
@@ -230,6 +247,16 @@ final class TaskItem {
     }
 
     func touch() { modifiedAt = Date() }
+
+    /// Protected by a lock: its own, or its list's.
+    var isProtected: Bool { isLocked || (list?.isLocked ?? false) }
+    /// Encrypted task of a locked list: nothing about it may be shown while locked.
+    var isHiddenByLock: Bool { isVeiled && sealScope == "list" }
+}
+
+extension Array where Element == TaskItem {
+    /// Everything except encrypted tasks of locked lists.
+    var visible: [TaskItem] { filter { !$0.isHiddenByLock } }
 }
 
 @Model
@@ -424,5 +451,6 @@ enum SteadySchema {
         TaskList.self, ListSection.self, Tag.self, TaskItem.self, ChecklistItem.self,
         Habit.self, HabitLog.self, FocusSession.self, Countdown.self,
         Manifestation.self, ManifestMilestone.self, ManifestEntry.self, ManifestNote.self,
+        VisionImage.self, Book.self,
     ]
 }

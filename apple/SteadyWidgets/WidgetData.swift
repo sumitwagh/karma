@@ -41,7 +41,8 @@ enum WidgetData {
     static var context: ModelContext { IntentStore.container.mainContext }
 
     static func todayTasks(limit: Int = 8) -> (tasks: [TaskSnap], remaining: Int) {
-        let all = (try? context.fetch(FetchDescriptor<TaskItem>())) ?? []
+        // Locked tasks and tasks of locked lists never appear on the Home or Lock Screen.
+        let all = ((try? context.fetch(FetchDescriptor<TaskItem>())) ?? []).filter { !$0.isProtected && !$0.isVeiled }
         let cal = Calendar.current
         let end = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: .now))!
         let today = all.filter { t in

@@ -42,6 +42,7 @@ enum AppBadge {
         let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate { !$0.isCompleted })
         let open = (try? context.fetch(descriptor)) ?? []
         return open.filter { t in
+            if t.isHiddenByLock { return false }
             if let due = t.dueDate { return due < limit }
             return mode == .todayOverdueInbox && t.bucket == .inbox && t.list == nil
         }.count

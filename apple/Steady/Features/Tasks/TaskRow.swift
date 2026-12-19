@@ -31,7 +31,7 @@ struct TaskRow: View {
                     .animation(Motion.press, value: displayDone)
                     .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
 
-                if !task.notes.isEmpty && !displayDone {
+                if !task.notes.isEmpty && !displayDone && !task.isLocked {
                     Text(task.notes.replacingOccurrences(of: "\n", with: " "))
                         .font(.footnote)
                         .foregroundStyle(Palette.inkSecondary)
@@ -82,7 +82,7 @@ struct TaskRow: View {
     }
 
     private var hasMeta: Bool {
-        task.dueDate != nil || showList || task.checklistProgress.total > 0 || task.reminderDate != nil || !(task.tags ?? []).isEmpty
+        task.dueDate != nil || showList || task.checklistProgress.total > 0 || task.reminderDate != nil || !(task.tags ?? []).isEmpty || task.isLocked
     }
 
     /// Deadline first (it's what you scan for), then where it lives, then small extras.
@@ -97,13 +97,17 @@ struct TaskRow: View {
                 }
                 .foregroundStyle(displayDone ? Palette.inkTertiary : isOverdue ? Palette.danger : Palette.accent)
             }
+            if task.isLocked {
+                Label("Locked", systemImage: task.isVeiled ? "lock.fill" : "lock.open.fill").foregroundStyle(Palette.accent)
+            }
             if showList {
                 HStack(spacing: 4) {
                     Circle().fill(task.list.map { Color(hex: $0.colorHex) } ?? Palette.inkTertiary).frame(width: 6, height: 6)
+                    if task.list?.isLocked == true { Image(systemName: "lock.fill").font(.system(size: 8, weight: .semibold)) }
                     Text(task.list?.name ?? "Inbox").lineLimit(1)
                 }
             }
-            if progress.total > 0 {
+            if progress.total > 0 && !task.isLocked {
                 Label("\(progress.done)/\(progress.total)", systemImage: "checklist").monospacedDigit()
             }
             if task.reminderDate != nil { Image(systemName: "bell").accessibilityLabel("Reminder") }
@@ -179,6 +183,11 @@ struct TaskContextMenu: View {
             focus.start(kind: .focus, task: task)
             app.go(to: .focus)
         } label: { Label("Start Focus", systemImage: "timer") }
+        if task.list?.isLocked != true {
+            Button { app.toggleLock(task) } label: {
+                Label(task.isLocked ? "Remove Lock" : "Lock Notes…", systemImage: task.isLocked ? "lock.open" : "lock")
+            }
+        }
         Divider()
         Button(role: .destructive) {
             if app.selectedTaskID == task.persistentModelID { app.selectedTaskID = nil }

@@ -364,7 +364,7 @@ struct NewTaskSheet: View {
                 PriorityMenuChip(priority: Binding(get: { effectivePriority }, set: { priority = $0 }))
                 Menu {
                     Button { list = nil } label: { Label("Inbox", systemImage: "tray") }
-                    ForEach(lists) { l in
+                    ForEach(lists.filter { !$0.isLocked || LockService.shared.isUnlocked }) { l in
                         Button { list = l } label: { Text(l.emoji.isEmpty ? l.name : "\(l.emoji) \(l.name)") }
                     }
                 } label: {

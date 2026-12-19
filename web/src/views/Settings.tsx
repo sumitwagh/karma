@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BarChart3, Bell, CheckSquare, Database, Info, Leaf, Lock, Paintbrush, Timer, User, Sun, Moon, MonitorSmartphone } from 'lucide-react';
+import { BarChart3, Bell, CheckSquare, Database, Info, KeyRound, Leaf, Lock, Paintbrush, Timer, User, Sun, Moon, MonitorSmartphone } from 'lucide-react';
 import { disableLock, enableLock, lock, useVault } from '../lib/vault';
 import { actions, useDB } from '../lib/store';
 import { play } from '../lib/sound';
@@ -10,14 +10,17 @@ import { StatsView } from './Stats';
 import { AccountPane, LegalLinks } from './Account';
 import { allowBulkChange } from '../cloud/sync';
 import { useAuth } from '../cloud/auth';
+import { lockNow, useLockbox } from '../lib/lockbox';
+import { openLockSettings, requireUnlock } from './Locks';
 
-type Pane = 'account' | 'stats' | 'appearance' | 'sounds' | 'tasks' | 'habits' | 'manifest' | 'focus' | 'data' | 'about';
+type Pane = 'account' | 'stats' | 'appearance' | 'sounds' | 'tasks' | 'locks' | 'habits' | 'manifest' | 'focus' | 'data' | 'about';
 const PANES: { id: Pane; name: string; icon: typeof User; color: string }[] = [
   { id: 'account', name: 'Account', icon: User, color: '#2F7FA6' },
   { id: 'stats', name: 'Statistics', icon: BarChart3, color: '#7E5BA6' },
   { id: 'appearance', name: 'Appearance', icon: Paintbrush, color: '#C75B8A' },
   { id: 'sounds', name: 'Sounds & Badges', icon: Bell, color: '#C2412D' },
   { id: 'tasks', name: 'Tasks', icon: CheckSquare, color: '#2F7FA6' },
+  { id: 'locks', name: 'Locked Lists & Tasks', icon: KeyRound, color: '#4A6B12' },
   { id: 'habits', name: 'Habits', icon: Leaf, color: '#2F8F5B' },
   { id: 'manifest', name: 'Manifest & Privacy', icon: Lock, color: '#7E5BA6' },
   { id: 'focus', name: 'Focus', icon: Timer, color: '#D9662A' },
@@ -94,6 +97,7 @@ export function SettingsView() {
           <div className="set-foot">Streaks skip days a habit isn’t scheduled, so rest days never break them.</div>
         </>
       );
+      case 'locks': return <LockPane />;
       case 'manifest': return <ManifestPrivacy />;
       case 'focus': return (
         <div className="set-group">
@@ -208,11 +212,54 @@ function ManifestPrivacy() {
               </select>
             </Row>
             <Row title="Lock now"><button className="btn sm" onClick={() => lock()}>Lock</button></Row>
-            <Row title="Turn off lock" sub="Stores your goals unencrypted again"><button className="btn sm danger" onClick={() => { if (confirm('Turn off the Manifest lock?')) disableLock(); }}>Turn off</button></Row>
+            <Row title="Turn off lock" sub="Stores your goals unencrypted again"><button className="btn sm danger" onClick={() => { if (confirm('Turn off the Manifest lock?')) void disableLock(); }}>Turn off</button></Row>
           </div>
           <div className="set-foot">Locked goals are encrypted with AES-GCM. Pinned goals disappear from Today while Manifest is locked.</div>
         </>
       )}
+    </>
+  );
+}
+
+function LockPane() {
+  const s = useDB(d => d.settings);
+  const lb = useLockbox();
+  const lockedLists = useDB(d => d.lists.filter(l => l.locked).length);
+  const lockedTasks = useDB(d => d.tasks.filter(t => t.locked).length);
+  if (!s.lockCheck) {
+    return (
+      <>
+        <div className="set-group">
+          <Row title="Lock password" sub="Not set yet"><button className="btn sm primary" onClick={() => openLockSettings('setup')}>Set password</button></Row>
+        </div>
+        <div className="set-foot">Lock a list (from its title bar) to hide all of its tasks, or lock a single task (from its details) to hide its notes and checklist while its title stays visible. One password works for everything, on every device you sign in to. Locked content is encrypted with AES-256 before it’s saved or synced.</div>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="set-group">
+        <Row title={lb.unlocked ? 'Unlocked on this device' : 'Locked'} sub={`${lockedLists} locked list${lockedLists === 1 ? '' : 's'} · ${lockedTasks} locked task${lockedTasks === 1 ? '' : 's'}`}>
+          {lb.unlocked
+            ? <button className="btn sm" onClick={() => { void lockNow(); play('uncheck'); toast('Locked'); }}>Lock now</button>
+            : <button className="btn sm" onClick={() => requireUnlock(() => toast('Unlocked'))}>Unlock</button>}
+        </Row>
+        <Row title="Lock automatically">
+          <select className="field" style={{ width: 200 }} value={s.lockAfter} onChange={e => actions.setSettings({ lockAfter: Number(e.target.value) })}>
+            <option value={0}>When I leave the tab</option>
+            <option value={1}>After 1 minute idle</option>
+            <option value={5}>After 5 minutes idle</option>
+            <option value={15}>After 15 minutes idle</option>
+            <option value={60}>After 1 hour idle</option>
+          </select>
+        </Row>
+      </div>
+      <div className="set-group">
+        <Row title="Change password" sub="Re-encrypts everything with the new password"><button className="btn sm" onClick={() => openLockSettings('change')}>Change</button></Row>
+        <Row title="Forgot password?" sub="Set a new one; items locked before stay locked with the old password"><button className="btn sm danger" onClick={() => openLockSettings('reset')}>Reset</button></Row>
+        {s.lockHint && <Row title="Hint" sub={s.lockHint} />}
+      </div>
+      <div className="set-foot">The password never leaves your device and can’t be recovered by anyone, including us. It’s the same on all your devices.</div>
     </>
   );
 }

@@ -66,7 +66,7 @@ struct CalendarScreen: View {
     @Namespace private var ns
 
     private var cal: Calendar { HabitMath.calendar }
-    private var scheduled: [TaskItem] { allTasks.filter { $0.dueDate != nil } }
+    private var scheduled: [TaskItem] { allTasks.visible.filter { $0.dueDate != nil } }
 
     @AppStorage("calendar.fullMac") private var fullMac = false
 

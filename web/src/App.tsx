@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { BarChart3, Calendar, CheckSquare, Leaf, Plus, Settings as Gear, Sparkles, Timer, X } from 'lucide-react';
+import { BarChart3, BookOpen, Calendar, CheckSquare, Leaf, Lock, Plus, Settings as Gear, Sparkles, Timer, X } from 'lucide-react';
 import { actions, useDB } from './lib/store';
 import { play } from './lib/sound';
 import { KarmaAppIcon, KarmaMark } from './components/ui';
@@ -12,17 +12,21 @@ import { HabitsView } from './views/Habits';
 import { CalendarView } from './views/Calendar';
 import { FocusView, fmtTime, useTimer } from './views/Focus';
 import { MEANING, SHLOKA, TAGLINE } from './lib/brand';
+import { LockSheets, useVisibleTasks } from './views/Locks';
+import { isHiddenTask, useLockbox } from './lib/lockbox';
+const BooksView = lazy(() => import('./views/Books').then(m => ({ default: m.BooksView })));
 const ManifestView = lazy(() => import('./views/Manifest').then(m => ({ default: m.ManifestView })));
 import './lib/vault';
 const StatsView = lazy(() => import('./views/Stats').then(m => ({ default: m.StatsView })));
 const SettingsView = lazy(() => import('./views/Settings').then(m => ({ default: m.SettingsView })));
 
-type View = 'tasks' | 'calendar' | 'habits' | 'manifest' | 'focus' | 'stats' | 'settings';
+type View = 'tasks' | 'calendar' | 'habits' | 'manifest' | 'books' | 'focus' | 'stats' | 'settings';
 const NAV: { id: View; name: string; icon: typeof CheckSquare }[] = [
   { id: 'tasks', name: 'Tasks', icon: CheckSquare },
   { id: 'calendar', name: 'Calendar', icon: Calendar },
   { id: 'habits', name: 'Habits', icon: Leaf },
   { id: 'manifest', name: 'Manifest', icon: Sparkles },
+  { id: 'books', name: 'Books', icon: BookOpen },
   { id: 'focus', name: 'Focus', icon: Timer },
   { id: 'stats', name: 'Statistics', icon: BarChart3 },
 ];
@@ -57,7 +61,7 @@ export default function App() {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [habitId, setHabitId] = useState<string | null>(null);
   const [manifestId, setManifestId] = useState<string | null>(initial.manifest);
-  const tasks = useDB(d => d.tasks);
+  const tasks = useVisibleTasks();
   const badgeOn = useDB(d => d.settings.badge);
 
   // Accounts & sync: restores a saved session and handles email links (confirm / reset).
@@ -92,7 +96,7 @@ export default function App() {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, [contenteditable]')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const map: Record<string, View> = { '1': 'tasks', '2': 'calendar', '3': 'habits', '4': 'manifest', '5': 'focus', '6': 'stats', ',': 'settings' };
+      const map: Record<string, View> = { '1': 'tasks', '2': 'calendar', '3': 'habits', '4': 'manifest', '5': 'books', '6': 'focus', '7': 'stats', ',': 'settings' };
       if (map[e.key]) { go(map[e.key]); e.preventDefault(); }
       if (e.key === 'n' && view === 'tasks') { (document.querySelector('.quick-add input') as HTMLInputElement | null)?.focus(); e.preventDefault(); }
       if (e.key === 'Escape') { setTaskId(null); setHabitId(null); setManifestId(null); }
@@ -138,6 +142,7 @@ export default function App() {
         )}
         {view === 'habits' && <HabitsView selectedId={habitId} onSelect={setHabitId} />}
         {view === 'manifest' && <Suspense fallback={<div className="pane" />}><ManifestView selectedId={manifestId} onSelect={setManifestId} /></Suspense>}
+        {view === 'books' && <Suspense fallback={<div className="pane" />}><BooksView /></Suspense>}
         {view === 'focus' && <div className="pane"><FocusView /></div>}
         <Suspense fallback={<div className="pane" />}>
           {view === 'stats' && <div className="pane"><StatsView /></div>}
@@ -159,13 +164,16 @@ export default function App() {
       <AuthSheet />
       <RecoverySheet />
       <MergeDialog />
+      <LockSheets />
     </div>
   );
 }
 
 function ListsSidebar({ sel, onSelect }: { sel: ListSel; onSelect: (s: ListSel) => void }) {
-  const tasks = useDB(d => d.tasks);
+  const tasks = useVisibleTasks();
   const lists = useDB(d => d.lists);
+  const unlocked = useLockbox().unlocked;
+  const allTasks = useDB(d => d.tasks);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const COLORS = ['#4A6B12', '#B5652B', '#2F8F5B', '#C75B8A', '#2F7FA6', '#C9912A'];
@@ -182,9 +190,13 @@ function ListsSidebar({ sel, onSelect }: { sel: ListSel; onSelect: (s: ListSel) 
       <div className="side-head">Lists <button className="icon-btn" style={{ width: 22, height: 22 }} aria-label="New list" onClick={() => setAdding(true)}><Plus size={14} /></button></div>
       {lists.map(l => {
         const n = listCount(tasks, { kind: 'list', id: l.id });
+        const sealed = l.locked && allTasks.some(t => t.listId === l.id && isHiddenTask(t));
         return (
           <button key={l.id} className={`side-item ${sel.kind === 'list' && sel.id === l.id ? 'active' : ''}`} onClick={() => onSelect({ kind: 'list', id: l.id })}>
-            <i style={{ width: 10, height: 10, borderRadius: 3, background: l.color, margin: '0 3px', flex: 'none' }} /><span className="truncate">{l.name}</span>{n > 0 && <span className="count">{n}</span>}
+            <i style={{ width: 10, height: 10, borderRadius: 3, background: l.color, margin: '0 3px', flex: 'none' }} /><span className="truncate">{l.name}</span>
+            {l.locked && (!unlocked || sealed)
+              ? <span className="count" aria-label="Locked"><Lock size={12} /></span>
+              : n > 0 && <span className="count">{n}</span>}
           </button>
         );
       })}
@@ -215,7 +227,7 @@ function MobileListPicker({ sel, onSelect }: { sel: ListSel; onSelect: (s: ListS
       ))}
       {lists.map(l => (
         <button key={l.id} className={sel.kind === 'list' && sel.id === l.id ? 'on' : ''} onClick={() => onSelect({ kind: 'list', id: l.id })}>
-          <i style={{ width: 8, height: 8, borderRadius: 2, background: l.color }} />{l.name}
+          <i style={{ width: 8, height: 8, borderRadius: 2, background: l.color }} />{l.locked && <Lock size={11} />}{l.name}
         </button>
       ))}
     </div>

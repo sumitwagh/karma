@@ -194,7 +194,7 @@ struct PhoneCalendarView: View {
     }
 
     private var grid: some View {
-        let byDay = Dictionary(grouping: allTasks.filter { $0.dueDate != nil }) { cal.startOfDay(for: $0.dueDate!) }
+        let byDay = Dictionary(grouping: allTasks.visible.filter { $0.dueDate != nil }) { cal.startOfDay(for: $0.dueDate!) }
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) {
             ForEach(days, id: \.self) { day in
                 DayCellButton(day: day,
@@ -336,7 +336,7 @@ struct PhoneCalendarView: View {
     // MARK: Data
 
     private func tasks(on day: Date) -> [TaskItem] {
-        allTasks.filter { $0.dueDate.map { cal.isDate($0, inSameDayAs: day) } ?? false }
+        allTasks.visible.filter { $0.dueDate.map { cal.isDate($0, inSameDayAs: day) } ?? false }
             .sorted { ($0.hasTime ? $0.dueDate! : .distantPast) < ($1.hasTime ? $1.dueDate! : .distantPast) }
     }
 

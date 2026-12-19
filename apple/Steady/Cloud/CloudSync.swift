@@ -113,7 +113,9 @@ final class CloudSync {
         stop()
         if let uid { try? FileManager.default.removeItem(at: Self.stateURL(uid)) }
         UserDefaults.standard.removeObject(forKey: Self.ownerKey)
+        LockService.shared.forgetAccount()
         if let context { SeedData.removeAll(context) }
+        MediaStore.shared.removeAllLocal()
     }
 
     func resolveMerge(keep: Bool) {
@@ -201,6 +203,8 @@ final class CloudSync {
         monitor.began()
         Task { @MainActor in
             do {
+                // Pictures first, so records that point at them are complete when they arrive elsewhere.
+                if let uid = self.uid { await MediaStore.shared.uploadPending(uid: uid, context: context) }
                 try await push()
                 if pull { try await self.pull() }
                 monitor.finished(pending: pendingCount())
@@ -252,9 +256,11 @@ final class CloudSync {
     private func diff() -> [Pending] {
         guard let mapper else { return [] }
         let P = mapper.project(mirror: state.mirror)
+        let waiting = mapper.pendingKeys
         let now = SyncFormat.iso(.now)
         var out: [Pending] = []
         for (k, rec) in P {
+            if waiting.contains(k) { continue }
             let h = SyncHash.hash(rec.payload)
             if state.snap[k] != h {
                 let ts = state.pendingTs[k] ?? now
@@ -262,7 +268,7 @@ final class CloudSync {
                 out.append(Pending(change: SyncChange(entity: rec.entity, id: rec.id, payload: rec.payload, deleted: false, client_ts: ts), hash: h))
             }
         }
-        for k in state.snap.keys where P[k] == nil {
+        for k in state.snap.keys where P[k] == nil && !waiting.contains(k) {
             let parts = k.split(separator: "/", maxSplits: 1).map(String.init)
             guard parts.count == 2 else { continue }
             let ts = state.pendingTs[k] ?? now
@@ -452,6 +458,8 @@ final class CloudSync {
         let result = mapper.apply(toApply)
         applying = false
         state.orphans = Array(result.orphans)
+        // Anything that arrived encrypted opens right away if locked items are unlocked here.
+        LockService.shared.revealAll()
 
         // What's in the store now for those records is, by definition, in sync.
         let after = mapper.project(mirror: state.mirror)

@@ -1,6 +1,10 @@
 import type { DB } from './types';
 import { activeOn, isDone } from './habits';
 import { addDays, dkey, startOfDay, startOfMonth, startOfWeek, today } from './dates';
+import { isHiddenTask } from './lockbox';
+
+/** Tasks of locked lists don't count while they're locked (nothing about them is readable). */
+const vis = (db: DB) => db.tasks.filter(t => !isHiddenTask(t));
 
 export type Range = 'day' | 'week' | 'month';
 export interface Point { label: string; value: number }
@@ -34,14 +38,14 @@ const inRange = (iso: string | null, s: Date, e: Date) => {
 };
 
 export function completionCurve(db: DB, r: Range): Point[] {
-  return buckets(r).map(([s, e, label]) => ({ label, value: db.tasks.filter(t => inRange(t.completedAt, s, e)).length }));
+  return buckets(r).map(([s, e, label]) => ({ label, value: vis(db).filter(t => inRange(t.completedAt, s, e)).length }));
 }
 
 export function completionRate(db: DB, r: Range): Point[] {
   const now = new Date();
   return buckets(r).map(([s, e, label]) => {
-    const done = db.tasks.filter(t => inRange(t.completedAt, s, e)).length;
-    const missed = db.tasks.filter(t => !t.completedAt && t.dueDate && new Date(t.dueDate) >= s && new Date(t.dueDate) < e && new Date(t.dueDate) < startOfDay(now)).length;
+    const done = vis(db).filter(t => inRange(t.completedAt, s, e)).length;
+    const missed = vis(db).filter(t => !t.completedAt && t.dueDate && new Date(t.dueDate) >= s && new Date(t.dueDate) < e && new Date(t.dueDate) < startOfDay(now)).length;
     return { label, value: done + missed ? Math.round((done / (done + missed)) * 100) : 0 };
   });
 }
@@ -75,7 +79,7 @@ export function karmaCurve(db: DB, r: Range): Point[] {
 }
 
 function karmaIn(db: DB, s: Date, e: Date): number {
-  const tasks = db.tasks.filter(t => inRange(t.completedAt, s, e)).length * 10;
+  const tasks = vis(db).filter(t => inRange(t.completedAt, s, e)).length * 10;
   let habits = 0;
   for (const h of db.habits) for (const k of Object.keys(h.logs)) {
     const d = new Date(k + 'T12:00:00');
@@ -91,14 +95,14 @@ export function karmaTotal(db: DB) { return karmaIn(db, new Date(2000, 0, 1), ad
 
 export function totals(db: DB) {
   const t0 = today(), t1 = addDays(t0, 1);
-  const completedToday = db.tasks.filter(t => inRange(t.completedAt, t0, t1)).length;
+  const completedToday = vis(db).filter(t => inRange(t.completedAt, t0, t1)).length;
   const focusToday = db.focus.filter(f => f.kind === 'focus' && f.completed && inRange(f.startedAt, t0, t1));
   const act = activeOn(db.habits, t0);
   return {
-    tasks: db.tasks.length,
-    completed: db.tasks.filter(t => t.completedAt).length,
-    pending: db.tasks.filter(t => !t.completedAt).length,
-    overdue: db.tasks.filter(t => !t.completedAt && t.dueDate && new Date(t.dueDate + 'T23:59:59') < t0).length,
+    tasks: vis(db).length,
+    completed: vis(db).filter(t => t.completedAt).length,
+    pending: vis(db).filter(t => !t.completedAt).length,
+    overdue: vis(db).filter(t => !t.completedAt && t.dueDate && new Date(t.dueDate + 'T23:59:59') < t0).length,
     completedToday,
     pomosToday: focusToday.length,
     focusToday: focusToday.reduce((a, f) => a + f.minutes, 0),
@@ -115,8 +119,8 @@ export function byPriority(db: DB) {
   const colors = ['#B2B4A5', '#2F7FA6', '#C9912A', '#C2412D'];
   return [3, 2, 1, 0].map(p => ({
     name: names[p], color: colors[p],
-    open: db.tasks.filter(t => t.priority === p && !t.completedAt).length,
-    done: db.tasks.filter(t => t.priority === p && t.completedAt).length,
+    open: vis(db).filter(t => t.priority === p && !t.completedAt).length,
+    done: vis(db).filter(t => t.priority === p && t.completedAt).length,
   }));
 }
 

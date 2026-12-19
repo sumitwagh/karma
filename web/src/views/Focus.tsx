@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { isHiddenTask } from '../lib/lockbox';
 import { Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
 import { actions, getDB, useDB } from '../lib/store';
 import { play } from '../lib/sound';
@@ -60,7 +61,7 @@ export const fmtTime = (s: number) => `${String(Math.floor(s / 60)).padStart(2, 
 export function FocusView() {
   const t = useTimer();
   const db = useDB(d => d);
-  const tasks = db.tasks.filter(x => !x.completedAt && (x.dueDate === null || x.dueDate <= todayKey()));
+  const tasks = db.tasks.filter(x => !isHiddenTask(x) && !x.completedAt && (x.dueDate === null || x.dueDate <= todayKey()));
   const total = minutesFor(t.phase) * 60;
   const progress = 1 - t.remaining / total;
   const color = t.phase === 'focus' ? 'var(--flame)' : 'var(--success)';

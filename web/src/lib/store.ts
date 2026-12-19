@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { DB, Habit, Task, Settings, Manifestation } from './types';
+import type { Book, DB, Habit, Task, Settings, Manifestation, VisionImage } from './types';
 import { addDays, dkey, today, uid } from './dates';
 
 const KEY = 'karma.db.v1';
@@ -9,6 +9,7 @@ export const defaultSettings: Settings = {
   focusMinutes: 25, shortBreak: 5, longBreak: 15, longBreakEvery: 4, autoStartBreaks: false,
   taskSort: 'date', weekStartsOn: 1, name: '', onboarded: false,
   badge: true, manifestLock: false, manifestAutoLock: 1,
+  lockCheck: '', lockHint: '', lockAfter: 5,
 };
 
 export function newTask(p: Partial<Task> = {}): Task {
@@ -33,6 +34,14 @@ export function newManifestation(p: Partial<Manifestation> = {}): Manifestation 
     id: uid(), title: '', details: '', category: 'growth', tracking: 'amount', status: 'inProgress', target: 10, baseline: 0, unit: '',
     startDate: dkey(today()), deadline: dkey(addDays(today(), 30)), affirmation: '', milestones: [], logs: [], notes: [],
     createdAt: new Date().toISOString(), completedAt: null, celebrated: 0, order: Date.now(), ...p,
+  };
+}
+
+export function newBook(p: Partial<Book> = {}): Book {
+  return {
+    id: uid(), title: '', author: '', status: 'want', coverUrl: null, coverId: null, coverPath: null,
+    totalPages: 0, currentPage: 0, percent: 0, startedAt: null, finishedAt: null, rating: 0, notes: '',
+    createdAt: new Date().toISOString(), order: Date.now(), ...p,
   };
 }
 
@@ -95,6 +104,12 @@ function seed(): DB {
     ],
     countdowns: [],
     manifestations: sampleManifestations(),
+    images: [],
+    books: [
+      newBook({ title: 'Atomic Habits', author: 'James Clear', status: 'reading', totalPages: 320, currentPage: 132, startedAt: k(-9), order: 1 }),
+      newBook({ title: 'Deep Work', author: 'Cal Newport', status: 'want', totalPages: 296, order: 2 }),
+      newBook({ title: 'The Psychology of Money', author: 'Morgan Housel', status: 'done', totalPages: 256, currentPage: 256, startedAt: k(-40), finishedAt: k(-18), rating: 5, order: 3 }),
+    ],
     settings: { ...defaultSettings },
   };
 }
@@ -108,8 +123,10 @@ function load(): DB {
       db.countdowns ??= [];
       db.lists ??= [];
       db.manifestations ??= [];
-      // Locked: goals live only in the encrypted vault until unlocked.
-      if (db.settings.manifestLock) db.manifestations = [];
+      db.images ??= [];
+      db.books ??= [];
+      // Locked: goals and their pictures live only in the encrypted vault until unlocked.
+      if (db.settings.manifestLock) { db.manifestations = []; db.images = []; }
       return db;
     }
   } catch { /* fall through to seed */ }
@@ -122,10 +139,21 @@ const listeners = new Set<() => void>();
 let persistHook: ((d: DB) => void) | null = null;
 export function setPersistHook(fn: (d: DB) => void) { persistHook = fn; }
 
+/**
+ * Turns tasks into the form that may be stored or sent anywhere: locked tasks become their
+ * encrypted form (see lockbox.ts). Set by the lockbox; identity until then.
+ */
+let storeTasks: (tasks: Task[]) => Task[] = t => t;
+export function setTaskStoreTransform(fn: (tasks: Task[]) => Task[]) { storeTasks = fn; }
+
+/** The data as it may leave memory: no plain-text locked tasks, no unlocked Manifest goals. */
+export function storedForm(d: DB = db): DB {
+  const out = { ...d, tasks: storeTasks(d.tasks) };
+  return d.settings.manifestLock ? { ...out, manifestations: [], images: [] } : out;
+}
+
 function persist() {
-  // With the Manifest lock on, goals are never stored in plain text (see vault.ts).
-  const out = db.settings.manifestLock ? { ...db, manifestations: [] } : db;
-  try { localStorage.setItem(KEY, JSON.stringify(out)); } catch { /* storage full or blocked */ }
+  try { localStorage.setItem(KEY, JSON.stringify(storedForm(db))); } catch { /* storage full or blocked */ }
   persistHook?.(db);
 }
 
@@ -143,7 +171,7 @@ export function subscribe(cb: () => void) { listeners.add(cb); return () => { li
 
 /** An empty store for a fresh account or after signing out. Display settings are kept. */
 export function emptyDB(settings: Settings = db.settings): DB {
-  return { version: 1, tasks: [], lists: [], habits: [], focus: [], countdowns: [], manifestations: [], settings: { ...settings, onboarded: true } };
+  return { version: 1, tasks: [], lists: [], habits: [], focus: [], countdowns: [], manifestations: [], images: [], books: [], settings: { ...settings, onboarded: true } };
 }
 
 export function useDB<T>(select: (d: DB) => T): T {
@@ -158,8 +186,11 @@ if (typeof window !== 'undefined') {
   window.addEventListener('storage', e => {
     if (e.key === KEY && e.newValue) {
       const next = JSON.parse(e.newValue) as DB;
-      // Another tab never sees decrypted goals; keep ours if we're unlocked.
-      db = { ...next, manifestations: next.settings.manifestLock ? db.manifestations : (next.manifestations ?? []) };
+      next.images ??= []; next.books ??= [];
+      // Another tab never sees decrypted goals; keep ours if we're unlocked. Locked tasks arrive
+      // encrypted; the lockbox opens them again if this tab is unlocked.
+      const locked = next.settings.manifestLock;
+      db = { ...next, manifestations: locked ? db.manifestations : (next.manifestations ?? []), images: locked ? db.images : next.images };
       listeners.forEach(l => l());
     }
   });
@@ -178,9 +209,17 @@ export const actions = {
     update(d => ({ ...d, lists: [...d.lists, l] }));
     return l;
   },
+  /** A locked list can only be deleted while unlocked (its tasks become ordinary tasks again). */
   deleteList(id: string) {
     update(d => ({ ...d, lists: d.lists.filter(l => l.id !== id), tasks: d.tasks.map(t => t.listId === id ? { ...t, listId: null } : t) }));
   },
+  updateList(id: string, p: Partial<DB['lists'][number]>) { update(d => ({ ...d, lists: d.lists.map(l => l.id === id ? { ...l, ...p } : l) })); },
+  saveBook(b: Book) { update(d => ({ ...d, books: d.books.some(x => x.id === b.id) ? d.books.map(x => x.id === b.id ? b : x) : [...d.books, b] })); },
+  patchBook(id: string, p: Partial<Book>) { update(d => ({ ...d, books: d.books.map(b => b.id === id ? { ...b, ...p } : b) })); },
+  deleteBook(id: string) { update(d => ({ ...d, books: d.books.filter(b => b.id !== id) })); },
+  addImage(img: VisionImage) { update(d => ({ ...d, images: [...d.images, img] })); },
+  patchImage(id: string, p: Partial<VisionImage>) { update(d => ({ ...d, images: d.images.map(i => i.id === id ? { ...i, ...p } : i) })); },
+  deleteImage(id: string) { update(d => ({ ...d, images: d.images.filter(i => i.id !== id) })); },
   saveHabit(h: Habit) {
     update(d => ({ ...d, habits: d.habits.some(x => x.id === h.id) ? d.habits.map(x => x.id === h.id ? h : x) : [...d.habits, h] }));
   },
@@ -215,14 +254,19 @@ export const actions = {
   patchManifest(id: string, fn: (m: Manifestation) => Manifestation) {
     update(d => ({ ...d, manifestations: d.manifestations.map(m => m.id === id ? fn(m) : m) }));
   },
-  deleteManifest(id: string) { update(d => ({ ...d, manifestations: d.manifestations.filter(m => m.id !== id) })); },
+  deleteManifest(id: string) {
+    // The goal's pictures stay on the board, no longer tied to a goal.
+    update(d => ({ ...d, manifestations: d.manifestations.filter(m => m.id !== id), images: d.images.map(i => i.manifestationId === id ? { ...i, manifestationId: null } : i) }));
+  },
   setSettings(p: Partial<Settings>) { update(d => ({ ...d, settings: { ...d.settings, ...p } })); },
-  resetAll() { update(() => ({ ...seed(), tasks: [], habits: [], focus: [], lists: [], manifestations: [], settings: { ...db.settings } })); },
+  resetAll() { update(() => ({ ...seed(), tasks: [], habits: [], focus: [], lists: [], manifestations: [], images: [], books: [], settings: { ...db.settings } })); },
   loadSample() { update(d => { const s = seed(); return { ...s, settings: d.settings }; }); },
-  exportJSON(): string { return JSON.stringify(db, null, 2); },
+  /** Locked tasks stay encrypted in the backup; pictures are listed but not included. */
+  exportJSON(): string { const out = storedForm(db); return JSON.stringify({ ...out, manifestations: db.manifestations, images: db.images }, null, 2); },
   importJSON(text: string) {
     const next = JSON.parse(text) as DB;
     if (!Array.isArray(next.tasks) || !Array.isArray(next.habits)) throw new Error('Not a Karma backup');
-    update(d => ({ ...next, manifestations: next.manifestations ?? [], settings: { ...defaultSettings, ...next.settings, manifestLock: d.settings.manifestLock } }));
+    update(d => ({ ...next, manifestations: next.manifestations ?? [], images: (next.images ?? []).filter(i => i.path), books: next.books ?? [],
+      settings: { ...defaultSettings, ...next.settings, manifestLock: d.settings.manifestLock, lockCheck: d.settings.lockCheck || next.settings?.lockCheck || '' } }));
   },
 };

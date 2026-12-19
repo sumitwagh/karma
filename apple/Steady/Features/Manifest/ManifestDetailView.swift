@@ -20,6 +20,7 @@ struct ManifestDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
                 hero
+                GoalPicturesCard(goal: m)
                 statsRow
                 timeline
                 milestonesCard

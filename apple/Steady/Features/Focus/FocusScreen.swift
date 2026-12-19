@@ -130,7 +130,7 @@ private struct TimerPanel: View {
         Menu {
             Button("No task") { focus.link(task: nil) }
             Divider()
-            ForEach(openTasks.prefix(25)) { task in
+            ForEach(openTasks.visible.prefix(25)) { task in
                 Button(task.title) { focus.link(task: task) }
             }
         } label: {

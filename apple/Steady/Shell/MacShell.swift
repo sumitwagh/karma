@@ -17,6 +17,7 @@ struct MacShell: View {
                 case .calendar: CalendarScreen()
                 case .habits: HabitsScreen()
                 case .manifest: ManifestScreen()
+                case .books: BooksScreen()
                 case .focus: FocusScreen()
                 case .matrix: MatrixScreen()
                 case .countdown: CountdownScreen()
@@ -179,7 +180,7 @@ struct ListsSidebar: View {
         List(selection: selectionBinding) {
             Section {
                 ForEach(SmartList.allCases) { smart in
-                    row(icon: smart.icon, tint: smart.tint, title: smart.title, count: TaskQueries.count(smart, in: tasks))
+                    row(icon: smart.icon, tint: smart.tint, title: smart.title, count: TaskQueries.count(smart, in: tasks.visible))
                         .tag(ListSelection.smart(smart))
                 }
             }
@@ -189,14 +190,21 @@ struct ListsSidebar: View {
                         ListGlyph(emoji: list.emoji, iconName: list.iconName, colorHex: list.colorHex, size: 14)
                         Text(list.name).lineLimit(1)
                         Spacer()
-                        let n = list.openTasks.count
-                        if n > 0 { Text("\(n)").font(.callout).monospacedDigit().foregroundStyle(Palette.inkTertiary) }
+                        if list.isLocked && (!LockService.shared.isUnlocked || (list.tasks ?? []).contains(where: \.isVeiled)) {
+                            Image(systemName: "lock.fill").font(.caption).foregroundStyle(Palette.inkTertiary).accessibilityLabel("Locked")
+                        } else {
+                            let n = list.openTasks.count
+                            if n > 0 { Text("\(n)").font(.callout).monospacedDigit().foregroundStyle(Palette.inkTertiary) }
+                        }
                     }
                     .tag(ListSelection.custom(list.persistentModelID))
                     .dropDestination(for: String.self) { ids, _ in move(ids, to: list) }
                     .contextMenu {
                         Button { editing = list } label: { Label("Edit…", systemImage: "pencil") }
-                        Button(role: .destructive) { context.delete(list) } label: { Label("Delete", systemImage: "trash") }
+                        Button { app.toggleLock(list) } label: { Label(list.isLocked ? "Remove Lock" : "Lock List", systemImage: list.isLocked ? "lock.open" : "lock") }
+                        Button(role: .destructive) {
+                            if list.isLocked { app.requireUnlock { context.delete(list) } } else { context.delete(list) }
+                        } label: { Label("Delete", systemImage: "trash") }
                     }
                 }
                 .onMove(perform: reorder)
@@ -228,6 +236,8 @@ struct ListsSidebar: View {
 
     private func move(_ ids: [String], to list: TaskList) -> Bool {
         let uids = Set(ids.compactMap(UUID.init(uuidString:)))
+        // Moving into a locked list encrypts the task, which needs the list unlocked first.
+        if list.isLocked && !LockService.shared.isUnlocked { app.requireUnlock {}; return false }
         var moved = false
         for task in tasks where uids.contains(task.uid) {
             withMotion { task.list = list; task.section = nil; if task.bucket == .inbox { task.bucket = .anytime } }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowLeft, Calendar, Check, Crown, Flame, Flag, Hourglass, Lock, MoreHorizontal, Pause, Pencil, Pin, Play, Plus, Quote, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Calendar, Check, Crown, Flame, Flag, Hourglass, Images, Lock, MoreHorizontal, Pause, Pencil, Pin, Play, Plus, Quote, Sparkles, Target, Trash2, X } from 'lucide-react';
 import type { Manifestation, ManifestCategory, ManifestNoteKind, ManifestTracking } from '../lib/types';
 import { actions, newManifestation, useDB } from '../lib/store';
 import { manifestActions } from '../lib/manifestActions';
@@ -11,6 +11,7 @@ import { play } from '../lib/sound';
 import { KarmaMark, Modal, Segmented } from '../components/ui';
 import { Ring } from '../components/ManifestWidgets';
 import { TAGLINE } from '../lib/brand';
+import { GoalBanner, GoalPictures, VisionBoard } from './VisionBoard';
 
 // ——— Gate ———
 
@@ -66,6 +67,9 @@ function ManifestDashboard({ selectedId, onSelect }: { selectedId: string | null
   const all = useDB(d => d.manifestations);
   const lockOn = useDB(d => d.settings.manifestLock);
   const [filter, setFilter] = useState<Filter>('active');
+  const [tab, setTabState] = useState<'goals' | 'board'>(() => (localStorage.getItem('karma.manifest.tab') === 'board' ? 'board' : 'goals'));
+  const setTab = (t: 'goals' | 'board') => { setTabState(t); localStorage.setItem('karma.manifest.tab', t); play('tap'); };
+  const pictures = useDB(d => d.images.length);
   const [editing, setEditing] = useState<Manifestation | null>(null);
   const [logging, setLogging] = useState<Manifestation | null>(null);
   const selected = all.find(m => m.id === selectedId) ?? null;
@@ -101,10 +105,15 @@ function ManifestDashboard({ selectedId, onSelect }: { selectedId: string | null
               <div className="muted" style={{ fontSize: 14, marginTop: 2 }}>Name it. Act on it daily. Let go of the rest.</div>
             </div>
             {lockOn && <button className="icon-btn" style={{ background: 'var(--fill)' }} title="Lock now" aria-label="Lock Manifest" onClick={() => { onSelect(null); lock(); }}><Lock size={16} /></button>}
-            <button className="btn primary sm" onClick={() => setEditing(newManifestation())}><Plus size={15} /> New</button>
+            {tab === 'goals' && <button className="btn primary sm" onClick={() => setEditing(newManifestation())}><Plus size={15} /> New</button>}
           </div>
 
-          {all.length === 0 ? (
+          <div className="m-tabs" role="tablist" aria-label="Manifest">
+            <button role="tab" aria-selected={tab === 'goals'} className={tab === 'goals' ? 'on' : ''} onClick={() => setTab('goals')}><Target size={15} /> Goals <span className="n">{all.length}</span></button>
+            <button role="tab" aria-selected={tab === 'board'} className={tab === 'board' ? 'on' : ''} onClick={() => setTab('board')}><Images size={15} /> Vision board <span className="n">{pictures}</span></button>
+          </div>
+
+          {tab === 'board' ? <VisionBoard /> : all.length === 0 ? (
             <div className="empty" style={{ paddingTop: 40 }}>
               <div className="glyph" style={{ background: 'color-mix(in srgb, var(--saffron) 14%, transparent)', width: 96, height: 96 }}><KarmaMark size={46} ring="var(--ink)" /></div>
               <h3 style={{ fontSize: 18 }}>What do you want to bring into your life?</h3>
@@ -162,6 +171,7 @@ function ManifestCard({ m, selected, onOpen, onQuick, index }: { m: Manifestatio
   return (
     <div className={`m-card ${selected ? 'selected' : ''} ${m.status === 'paused' ? 'paused' : ''}`} style={{ animationDelay: `${index * 40}ms`, ['--c' as string]: c.color }}
       onClick={onOpen} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
+      <GoalBanner goalId={m.id} />
       <div className="row">
         <span className="pill" style={{ color: c.color, background: `color-mix(in srgb, ${c.color} 12%, transparent)` }}>{c.emoji} {c.name}</span>
         <div className="grow" />
@@ -253,6 +263,8 @@ function ManifestDetail({ m, onClose, onEdit, onLog }: { m: Manifestation; onClo
             </div>
           </div>
         </div>
+
+        <GoalPictures goalId={m.id} color={c.color} />
 
         <div className="stats-row" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
           <div className="stat"><div className="v" style={{ color: 'var(--flame)' }}><Flame size={16} /> {streak(m)}</div><div className="l">Current streak</div></div>

@@ -12,7 +12,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .statistics: "Statistics"
         case .appearance: "Appearance"
         case .sounds: "Sounds & Badges"
-        case .tasks: "Tasks"
+        case .tasks: "Tasks & Locks"
         case .habits: "Habits"
         case .manifest: "Manifest & Privacy"
         case .focus: "Focus"
@@ -268,6 +268,7 @@ struct SettingsPaneView: View {
                         .font(.footnote).foregroundStyle(Palette.inkSecondary)
                 }
             }
+            LockSettingsPane()
 
         case .habits:
             group {

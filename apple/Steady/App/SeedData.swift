@@ -16,8 +16,24 @@ enum SeedData {
         }
         seed(context)
         seedManifestations(context)
+        seedBooks(context)
         try? context.save()
         UserDefaults.standard.set(true, forKey: seededKey)
+    }
+
+    /// A few example books for the Books section.
+    static func seedBooks(_ context: ModelContext) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        let reading = Book(title: "Atomic Habits", author: "James Clear", status: .reading, totalPages: 320, sortIndex: 3)
+        reading.currentPage = 132
+        reading.startedAt = cal.date(byAdding: .day, value: -9, to: today)
+        let want = Book(title: "Deep Work", author: "Cal Newport", status: .want, totalPages: 296, sortIndex: 2)
+        let done = Book(title: "The Psychology of Money", author: "Morgan Housel", status: .done, totalPages: 256, sortIndex: 1)
+        done.currentPage = 256; done.percent = 100; done.rating = 5
+        done.startedAt = cal.date(byAdding: .day, value: -40, to: today)
+        done.finishedAt = cal.date(byAdding: .day, value: -18, to: today)
+        [reading, want, done].forEach(context.insert)
     }
 
     /// Example manifestations (also used by the DEBUG screenshot routes on an existing store).

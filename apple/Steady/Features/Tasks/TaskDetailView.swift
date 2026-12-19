@@ -23,16 +23,25 @@ struct TaskDetailView: View {
             Divider().overlay(Palette.hairline)
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.m) {
-                    TextField("What would you like to do?", text: $task.title, axis: .vertical)
-                        .font(.title2.weight(.bold))
-                        .textFieldStyle(.plain)
-                    TextField("Description", text: $task.notes, axis: .vertical)
-                        .font(.body)
-                        .foregroundStyle(Palette.inkSecondary)
-                        .textFieldStyle(.plain)
-                        .lineLimit(1...20)
-                    checklist
-                    tagsRow
+                    if task.isHiddenByLock {
+                        // Its list was locked while this was open.
+                        UnlockPanel(title: "This task is in a locked list", message: "Enter your password to see it.", compact: true)
+                    } else {
+                        TextField("What would you like to do?", text: $task.title, axis: .vertical)
+                            .font(.title2.weight(.bold))
+                            .textFieldStyle(.plain)
+                        if task.isVeiled {
+                            LockedNotesView(task: task)
+                        } else {
+                            TextField("Description", text: $task.notes, axis: .vertical)
+                                .font(.body)
+                                .foregroundStyle(Palette.inkSecondary)
+                                .textFieldStyle(.plain)
+                                .lineLimit(1...20)
+                            checklist
+                        }
+                        tagsRow
+                    }
                 }
                 .padding(Space.xl)
             }
@@ -75,6 +84,18 @@ struct TaskDetailView: View {
             #endif
             Spacer()
             PriorityButton(priority: Binding(get: { task.priority }, set: { p in withMotion { task.priority = p } }))
+            let listLocked = task.list?.isLocked == true
+            Button { app.toggleLock(task) } label: {
+                Image(systemName: task.isLocked || listLocked ? "lock.fill" : "lock.open")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(task.isLocked || listLocked ? Palette.accent : Palette.inkSecondary)
+                    .frame(width: 30, height: 30)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(listLocked)
+            .help(listLocked ? "Locked with its list" : task.isLocked ? "Remove lock" : "Lock notes and checklist")
+            .accessibilityLabel(task.isLocked ? "Remove lock" : "Lock task")
             #if os(iOS)
             Button("Done") { dismiss() }.font(.subheadline.weight(.semibold))
             #endif
@@ -161,14 +182,18 @@ struct TaskDetailView: View {
         HStack(spacing: Space.s) {
             Menu {
                 Picker("List", selection: Binding(get: { task.list?.uid }, set: { uid in
-                    withMotion {
-                        task.list = lists.first { $0.uid == uid }
-                        task.section = nil
-                        if task.list != nil && task.bucket == .inbox { task.bucket = .anytime }
+                    let move = {
+                        withMotion {
+                            task.list = lists.first { $0.uid == uid }
+                            task.section = nil
+                            if task.list != nil && task.bucket == .inbox { task.bucket = .anytime }
+                        }
                     }
+                    // Moving into a locked list encrypts the task: unlock first.
+                    if lists.first(where: { $0.uid == uid })?.isLocked == true { app.requireUnlock(move) } else { move() }
                 })) {
                     Label("Inbox", systemImage: "tray").tag(UUID?.none)
-                    ForEach(lists) { list in Text("\(list.emoji.isEmpty ? "" : list.emoji + " ")\(list.name)").tag(Optional(list.uid)) }
+                    ForEach(lists) { list in Text("\(list.isLocked ? "🔒 " : "")\(list.emoji.isEmpty ? "" : list.emoji + " ")\(list.name)").tag(Optional(list.uid)) }
                 }
                 .pickerStyle(.inline)
                 if let list = task.list, !list.orderedSections.isEmpty {
@@ -320,7 +345,8 @@ enum ReminderScheduler {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [id])
         guard let date = task.reminderDate, date > .now, !task.isCompleted else { return }
-        let title = task.title
+        // A locked task's reminder still fires, without revealing what it's about.
+        let title = task.isProtected ? "Locked task" : task.title
         // Badge the notification with what will be due that day, so the icon is right even if Karma isn't opened.
         let badge = AppBadge.isEnabled ? AppBadge.count(in: task.modelContext ?? IntentStore.container.mainContext, on: date) : 0
         let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)

@@ -38,6 +38,7 @@ struct PhoneShell: View {
                     MoreScreen()
                         .navigationDestination(for: Tool.self) { tool in
                             switch tool {
+                            case .books: BooksScreen()
                             case .focus: FocusScreen()
                             case .matrix: MatrixScreen()
                             case .countdown: CountdownScreen()
@@ -61,7 +62,7 @@ struct PhoneShell: View {
             case .calendar: tab = .calendar
             case .habits: tab = .habits
             case .manifest: tab = .manifest
-            case .focus, .matrix, .countdown, .stats: tab = .more; morePath = NavigationPath([app.tool])
+            case .books, .focus, .matrix, .countdown, .stats: tab = .more; morePath = NavigationPath([app.tool])
             }
     }
 }
@@ -83,7 +84,7 @@ struct PhoneHome: View {
                 Section {
                     ForEach(SmartList.allCases) { smart in
                         NavigationLink(value: ListSelection.smart(smart)) {
-                            row(icon: smart.icon, tint: smart.tint, title: smart.title, count: TaskQueries.count(smart, in: tasks))
+                            row(icon: smart.icon, tint: smart.tint, title: smart.title, count: TaskQueries.count(smart, in: tasks.visible))
                         }
                     }
                 }
@@ -94,8 +95,12 @@ struct PhoneHome: View {
                                 ListGlyph(emoji: list.emoji, iconName: list.iconName, colorHex: list.colorHex, size: 17)
                                 Text(list.name)
                                 Spacer()
-                                let n = list.openTasks.count
-                                if n > 0 { Text("\(n)").foregroundStyle(Palette.inkTertiary).monospacedDigit() }
+                                if list.isLocked && (!LockService.shared.isUnlocked || (list.tasks ?? []).contains(where: \.isVeiled)) {
+                                    Image(systemName: "lock.fill").font(.footnote).foregroundStyle(Palette.inkTertiary).accessibilityLabel("Locked")
+                                } else {
+                                    let n = list.openTasks.count
+                                    if n > 0 { Text("\(n)").foregroundStyle(Palette.inkTertiary).monospacedDigit() }
+                                }
                             }
                         }
                     }
@@ -144,7 +149,7 @@ struct PhoneHome: View {
     }
 
     @ViewBuilder private var searchResults: some View {
-        let hits = tasks.filter { $0.title.localizedCaseInsensitiveContains(search) || $0.notes.localizedCaseInsensitiveContains(search) }
+        let hits = tasks.visible.filter { $0.title.localizedCaseInsensitiveContains(search) || (!$0.isProtected && $0.notes.localizedCaseInsensitiveContains(search)) }
         if hits.isEmpty {
             EmptyState(icon: "magnifyingglass", title: "No matches", message: "Try a different word.").listRowBackground(Color.clear)
         } else {
@@ -156,6 +161,9 @@ struct PhoneHome: View {
 struct MoreScreen: View {
     var body: some View {
         List {
+            Section {
+                NavigationLink(value: Tool.books) { Label("Books", systemImage: "books.vertical.fill") }
+            }
             Section {
                 NavigationLink(value: Tool.focus) { Label("Focus", systemImage: "timer") }
                 NavigationLink(value: Tool.stats) { Label("Statistics", systemImage: "chart.bar.xaxis") }

@@ -15,7 +15,7 @@ struct StatisticsView: View {
     @State private var tab: Tab = .overview
     @Namespace private var ns
 
-    private var stats: StatsEngine { StatsEngine(tasks: tasks, habits: habits, sessions: sessions) }
+    private var stats: StatsEngine { StatsEngine(tasks: tasks.visible, habits: habits, sessions: sessions) }
 
     var body: some View {
         ScrollView {

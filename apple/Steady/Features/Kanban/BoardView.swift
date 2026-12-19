@@ -19,7 +19,7 @@ struct BoardView: View {
     }
 
     private var columns: [Column] {
-        let tasks = (list.tasks ?? []).sorted { $0.sortIndex < $1.sortIndex }
+        let tasks = (list.tasks ?? []).filter { !$0.isVeiled }.sorted { $0.sortIndex < $1.sortIndex }
         var out: [Column] = []
         let loose = tasks.filter { $0.section == nil && !$0.isCompleted }
         if !loose.isEmpty || list.orderedSections.isEmpty {

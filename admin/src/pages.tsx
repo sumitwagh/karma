@@ -168,6 +168,8 @@ export function UserDrawer({ id, role, onClose }: { id: string; role: Role; onCl
 
             <Card title="Synced items"><BreakdownBars data={data.records} unit="items" /></Card>
 
+            <Card title="Pictures & covers"><MediaUsage id={u.id} /></Card>
+
             <Card title="Activity · 30 days">
               {data.activity.length === 0 ? <Empty>No activity recorded</Empty> : (
                 <div className="table-wrap"><table>
@@ -294,4 +296,18 @@ export function AuditPage() {
       ))}
     </div>
   );
+}
+
+/** Files the user has in Storage (vision board pictures, book covers). */
+function MediaUsage({ id }: { id: string }) {
+  const [usage, setUsage] = useState<{ files: number; bytes: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.mediaUsage(id).then(u => { if (live) setUsage(u); }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [id]);
+  if (failed) return <Empty>Couldn’t load storage use</Empty>;
+  if (!usage) return <Loading />;
+  return <p className="muted">{fmtNum(usage.files)} file{usage.files === 1 ? '' : 's'} · {fmtBytes(usage.bytes)}</p>;
 }

@@ -3,11 +3,13 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import type { DB } from '../lib/types';
 import { emptyDB, getDB, subscribe, update } from '../lib/store';
 import { isVaultLocked } from '../lib/vault';
+import { forgetLockKeys, isSealPending, setSealExtraProvider, storeForm } from '../lib/lockbox';
+import { uploadPendingMedia } from '../lib/media';
 import { getClient } from './client';
 import { APP_VERSION } from './config';
-import { idbDel, idbGet, idbSet } from './idb';
+import { idbDel, idbDelPrefix, idbGet, idbSet } from './idb';
 import {
-  ENTITY_ORDER, MANIFEST_ENTITIES, PARENT, applySettings, buildCountdown, buildFocus, buildHabit, buildList,
+  ENTITY_ORDER, MANIFEST_ENTITIES, PARENT, applySettings, buildBook, buildCountdown, buildFocus, buildHabit, buildImage, buildList,
   buildManifestation, buildTask, hasUserData, indexChildren, keyOf, project, recHash, splitKey, topKey,
   type Entity, type Rec, type Row,
 } from './canonical';
@@ -77,6 +79,8 @@ export function deviceName(): string {
 }
 
 const newId = () => crypto.randomUUID();
+const WEB_TASK_FIELDS = new Set(['title', 'notes', 'priority', 'bucket', 'dueDate', 'dueTime', 'listId', 'tagIds', 'completed',
+  'completedAt', 'createdAt', 'sort', 'locked', 'sealed', 'sealScope']);
 const isManifest = (e: Entity) => MANIFEST_ENTITIES.includes(e);
 
 class Engine {
@@ -98,7 +102,17 @@ class Engine {
   private decide: ((keep: boolean) => void) | null = null;
 
   readonly uid: string;
-  constructor(uid: string) { this.uid = uid; }
+  constructor(uid: string) {
+    this.uid = uid;
+    // Task fields only other apps know, so locking a list on the web encrypts them too.
+    setSealExtraProvider(id => {
+      const r = this.st?.mirror[keyOf('task', id)];
+      if (!r || r.deleted || typeof r.payload.sealed === 'string') return {};
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(r.payload)) if (!WEB_TASK_FIELDS.has(k)) out[k] = v;
+      return out;
+    });
+  }
 
   async start() {
     this.sb = await getClient();
@@ -201,6 +215,8 @@ class Engine {
     setUI({ status: 'syncing' });
     void (async () => {
       try {
+        // Pictures first, so the records that point at them are complete when they arrive elsewhere.
+        await uploadPendingMedia(this.sb, this.uid).catch(e => this.report('sync', `media upload: ${e instanceof Error ? e.message : String(e)}`));
         await this.push();
         if (pull) await this.pull();
         setUI({ status: 'synced', lastSynced: Date.now(), error: null, pending: this.countPending() });
@@ -235,7 +251,7 @@ class Engine {
   // ——— Local projection & diff ———
 
   private project(): Map<string, Rec> {
-    return project(getDB(), { tagIds: this.st.tagIds, tagNames: this.st.tagNames, includeManifest: !isVaultLocked(), newId });
+    return project(getDB(), { tagIds: this.st.tagIds, tagNames: this.st.tagNames, includeManifest: !isVaultLocked(), newId, storeTasks: storeForm });
   }
 
   private diff(): { changes: (Rec & { deleted: boolean; client_ts: string; h: string })[] } {
@@ -243,7 +259,15 @@ class Engine {
     const locked = isVaultLocked();
     const now = new Date().toISOString();
     const changes: (Rec & { deleted: boolean; client_ts: string; h: string })[] = [];
+    // A locked task whose newest edit is still being encrypted waits for the next round.
+    const waiting = (k: string) => {
+      const [entity, id] = splitKey(k);
+      if (entity === 'task') return isSealPending(id);
+      if (entity === 'checklist_item') { const m = this.st.mirror[k]; const tid = m?.payload.taskId; return typeof tid === 'string' && isSealPending(tid); }
+      return false;
+    };
     for (const [k, rec] of P) {
+      if (waiting(k)) continue;
       const h = recHash(rec);
       if (this.st.snap[k] !== h) {
         this.st.pendingTs[k] ??= now;
@@ -253,7 +277,7 @@ class Engine {
     for (const k of Object.keys(this.st.snap)) {
       if (P.has(k)) continue;
       const [entity, id] = splitKey(k);
-      if (entity === 'section' || (locked && isManifest(entity))) continue;
+      if (entity === 'section' || (locked && isManifest(entity)) || waiting(k)) continue;
       this.st.pendingTs[k] ??= now;
       changes.push({ entity, id, payload: {}, deleted: true, client_ts: this.st.pendingTs[k], h: '' });
     }
@@ -439,7 +463,15 @@ class Engine {
         switch (entity) {
           case 'settings': if (alive) next.settings = applySettings(next.settings, r.payload); break;
           case 'list': next.lists = upsert(next.lists, id, alive ? buildList(r) : null); break;
-          case 'task': next.tasks = upsert(next.tasks, id, alive ? buildTask(r, children, this.st.tagNames) : null); break;
+          case 'task': {
+            const built = alive ? buildTask(r, children, this.st.tagNames) : null;
+            // Our own encrypted copy coming back: keep the open version on screen.
+            const mine = built?.veiled ? db.tasks.find(x => x.id === id && !x.veiled && storeForm([x])[0].sealed === built.sealed) : undefined;
+            next.tasks = upsert(next.tasks, id, mine ?? built);
+            break;
+          }
+          case 'manifest_image': next.images = upsert(next.images, id, alive ? buildImage(r) : null); break;
+          case 'book': next.books = upsert(next.books, id, alive ? buildBook(r) : null); break;
           case 'habit': next.habits = upsert(next.habits, id, alive ? buildHabit(r, children) : null); break;
           case 'focus_session': next.focus = upsert(next.focus, id, alive ? buildFocus(r) : null); break;
           case 'countdown': next.countdowns = upsert(next.countdowns, id, alive ? buildCountdown(r) : null); break;
@@ -542,5 +574,9 @@ export async function wipeLocal(uid: string | null) {
   if (uid) await idbDel(`sync:${uid}`).catch(() => undefined);
   localStorage.removeItem(OWNER_KEY);
   localStorage.removeItem('karma.manifest.vault');
-  update(d => emptyDB({ ...d.settings, manifestLock: false, name: '' }));
+  localStorage.removeItem('karma.media.trash');
+  forgetLockKeys();
+  await idbDelPrefix('media:').catch(() => undefined);
+  // The lock password belongs to the account: this browser forgets it too.
+  update(d => emptyDB({ ...d.settings, manifestLock: false, name: '', lockCheck: '', lockHint: '' }));
 }

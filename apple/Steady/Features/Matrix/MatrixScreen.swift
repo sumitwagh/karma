@@ -40,7 +40,7 @@ struct MatrixScreen: View {
     }
 
     private func quadrant(_ q: Quadrant, minHeight: CGFloat) -> some View {
-        let items = tasks.filter { $0.quadrant == q }
+        let items = tasks.visible.filter { $0.quadrant == q }
         let tint = Palette.quadrant(q)
         return VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {

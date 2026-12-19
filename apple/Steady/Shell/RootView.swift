@@ -25,6 +25,9 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { app.newListPresented }, set: { app.newListPresented = $0 })) {
             ListEditorSheet()
         }
+        .sheet(item: Binding(get: { app.lockSheet }, set: { app.lockSheet = $0 })) { sheet in
+            LockSheetView(sheet: sheet)
+        }
         .alert("Data on this device", isPresented: Binding(get: { app.cloud.mergePrompt != nil }, set: { _ in })) {
             Button("Add to My Account") { app.cloud.resolveMerge(keep: true) }
             Button("Don’t Add", role: .destructive) { app.cloud.resolveMerge(keep: false) }

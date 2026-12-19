@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from 'react';
-import type { Manifestation } from './types';
+import type { Manifestation, VisionImage } from './types';
 import { getDB, setPersistHook, update } from './store';
 
 /**
  * Manifest privacy lock for the web.
  *
- * With the lock on, manifestations are never written to localStorage in plain text:
- * they're encrypted with AES-GCM using a key derived from your PIN (PBKDF2, 250k rounds).
- * While locked, they don't exist in memory either, so the screen has nothing to show.
+ * With the lock on, manifestations (and the vision board's list of pictures) are never written
+ * to localStorage in plain text: they're encrypted with AES-GCM using a key derived from your
+ * PIN (PBKDF2, 250k rounds). The pictures themselves are encrypted with the same key in
+ * IndexedDB (media.ts). While locked, none of it exists in memory, so the screen has nothing to show.
  */
 const VAULT_KEY = 'karma.manifest.vault';
 const ITER = 250_000;
@@ -34,10 +35,13 @@ async function derive(pin: string, s: Uint8Array): Promise<CryptoKey> {
   return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: s as BufferSource, iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-async function seal(items: Manifestation[]) {
+interface Vaulted { m: Manifestation[]; i: VisionImage[] }
+
+async function seal(items: Manifestation[], images: VisionImage[]) {
   if (!key || !salt) return;
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(items))));
+  const payload: Vaulted = { m: items, i: images };
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(payload))));
   const blob: Blob = { v: 1, salt: b64(salt), iv: b64(iv), ct: b64(ct) };
   try { localStorage.setItem(VAULT_KEY, JSON.stringify(blob)); } catch { /* storage full */ }
 }
@@ -48,7 +52,8 @@ setPersistHook(db => {
   if (!db.settings.manifestLock || !key) return;
   clearTimeout(pending);
   const items = db.manifestations;
-  pending = window.setTimeout(() => void seal(items), 250);
+  const images = db.images;
+  pending = window.setTimeout(() => void seal(items, images), 250);
 });
 
 export const hasVault = () => !!localStorage.getItem(VAULT_KEY);
@@ -56,7 +61,8 @@ export const hasVault = () => !!localStorage.getItem(VAULT_KEY);
 export async function enableLock(pin: string) {
   salt = crypto.getRandomValues(new Uint8Array(16));
   key = await derive(pin, salt);
-  await seal(getDB().manifestations);
+  await seal(getDB().manifestations, getDB().images);
+  await (await import('./media')).restoreVisionPictures(true);
   update(d => ({ ...d, settings: { ...d.settings, manifestLock: true } }));
   set({ locked: false, error: null });
   armIdle();
@@ -71,8 +77,10 @@ export async function unlock(pin: string): Promise<boolean> {
     const k = await derive(pin, s);
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) as BufferSource }, k, unb64(blob.ct) as BufferSource);
     key = k; salt = s;
-    const items = JSON.parse(new TextDecoder().decode(plain)) as Manifestation[];
-    update(d => ({ ...d, manifestations: items }));
+    const opened = JSON.parse(new TextDecoder().decode(plain)) as Manifestation[] | Vaulted;
+    const items = Array.isArray(opened) ? opened : opened.m;        // older vaults held only the goals
+    const images = Array.isArray(opened) ? getDB().images : (opened.i ?? []);
+    update(d => ({ ...d, manifestations: items, images }));
     set({ locked: false, error: null });
     armIdle();
     return true;
@@ -84,14 +92,16 @@ export async function unlock(pin: string): Promise<boolean> {
 
 export function lock() {
   if (!getDB().settings.manifestLock) return;
+  void import('./media').then(m => m.forgetVisionURLs());
   key = null;
-  update(d => ({ ...d, manifestations: [] }));   // wipe from memory; storage only has ciphertext
+  update(d => ({ ...d, manifestations: [], images: [] }));   // wipe from memory; storage only has ciphertext
   set({ locked: true, error: null });
 }
 
 /** Requires the section to be unlocked (we have the key). Writes data back in plain form. */
-export function disableLock() {
+export async function disableLock() {
   if (state.locked) return;
+  await (await import('./media')).restoreVisionPictures(false);
   key = null; salt = null;
   localStorage.removeItem(VAULT_KEY);
   update(d => ({ ...d, settings: { ...d.settings, manifestLock: false } }));
@@ -102,8 +112,23 @@ export function disableLock() {
 export function resetVault() {
   key = null; salt = null;
   localStorage.removeItem(VAULT_KEY);
-  update(d => ({ ...d, manifestations: [], settings: { ...d.settings, manifestLock: false } }));
+  update(d => ({ ...d, manifestations: [], images: [], settings: { ...d.settings, manifestLock: false } }));
   set({ locked: false, error: null });
+}
+
+// ——— Bytes (vision-board pictures) ———
+
+export const vaultKeyReady = () => !!key;
+
+export async function vaultSealBytes(bytes: ArrayBuffer): Promise<{ iv: Uint8Array; ct: ArrayBuffer }> {
+  if (!key) throw new Error('Manifest is locked');
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return { iv, ct: await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes) };
+}
+
+export async function vaultOpenBytes(iv: Uint8Array, ct: ArrayBuffer): Promise<ArrayBuffer> {
+  if (!key) throw new Error('Manifest is locked');
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv as BufferSource }, key, ct);
 }
 
 // ——— Auto-lock ———

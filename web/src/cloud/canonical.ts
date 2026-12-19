@@ -1,4 +1,4 @@
-import type { ChecklistItem, Countdown, DB, FocusSession, Habit, Manifestation, Settings, Task, TaskList } from '../lib/types';
+import type { Book, ChecklistItem, Countdown, DB, FocusSession, Habit, Manifestation, Settings, Task, TaskList, VisionImage } from '../lib/types';
 
 /**
  * The shared record format (see docs/SYNC.md). The web, iPhone and Mac apps each turn their
@@ -9,7 +9,8 @@ import type { ChecklistItem, Countdown, DB, FocusSession, Habit, Manifestation, 
 export type Entity =
   | 'settings' | 'tag' | 'list' | 'section' | 'task' | 'checklist_item'
   | 'habit' | 'habit_log' | 'focus_session' | 'countdown'
-  | 'manifestation' | 'manifest_milestone' | 'manifest_entry' | 'manifest_note';
+  | 'manifestation' | 'manifest_milestone' | 'manifest_entry' | 'manifest_note' | 'manifest_image'
+  | 'book';
 
 export type Payload = Record<string, unknown>;
 export interface Rec { entity: Entity; id: string; payload: Payload }
@@ -32,18 +33,20 @@ export const PARENT: Partial<Record<Entity, { parent: Entity; field: string }>> 
   manifest_note: { parent: 'manifestation', field: 'manifestationId' },
 };
 
-export const MANIFEST_ENTITIES: Entity[] = ['manifestation', 'manifest_milestone', 'manifest_entry', 'manifest_note'];
+export const MANIFEST_ENTITIES: Entity[] = ['manifestation', 'manifest_milestone', 'manifest_entry', 'manifest_note', 'manifest_image'];
 
 /** Parents before children, so a batch can be applied in one pass. */
 export const ENTITY_ORDER: Entity[] = [
   'settings', 'tag', 'list', 'section', 'task', 'checklist_item', 'habit', 'habit_log',
   'focus_session', 'countdown', 'manifestation', 'manifest_milestone', 'manifest_entry', 'manifest_note',
+  'manifest_image', 'book',
 ];
 
 /** Setting keys that follow the account across devices. Appearance-only or device-only keys stay local. */
 const SYNCED_SETTINGS = [
   'theme', 'sound', 'celebrations', 'milestones', 'focusMinutes', 'shortBreak', 'longBreak',
   'longBreakEvery', 'autoStartBreaks', 'taskSort', 'weekStartsOn', 'badge', 'name',
+  'lockCheck', 'lockHint',
 ] as const satisfies readonly (keyof Settings)[];
 
 // ——— Small converters ———
@@ -86,6 +89,8 @@ export interface ProjectOptions {
   tagNames: Record<string, string>;
   includeManifest: boolean;
   newId: () => string;
+  /** Locked tasks → their encrypted form (lockbox.storeForm). */
+  storeTasks?: (tasks: Task[]) => Task[];
 }
 
 /** Every record this browser holds, keyed by entity/id. Deterministic, so it can be hashed and diffed. */
@@ -97,20 +102,39 @@ export function project(db: DB, o: ProjectOptions): Map<string, Rec> {
   for (const k of SYNCED_SETTINGS) s[k] = db.settings[k];
   put('settings', 'main', s);
 
-  for (const l of db.lists) put('list', l.id, { name: l.name, color: toHex(l.color), emoji: l.icon === '•' ? '' : l.icon });
+  for (const l of db.lists) {
+    const p: Payload = { name: l.name, color: toHex(l.color), emoji: l.icon === '•' ? '' : l.icon };
+    if (l.locked !== undefined) p.locked = !!l.locked;
+    put('list', l.id, p);
+  }
 
   const tagId = (name: string) => {
     const k = name.trim().toLowerCase();
     if (!o.tagIds[k]) { o.tagIds[k] = o.newId(); o.tagNames[o.tagIds[k]] = name.trim(); }
     return o.tagIds[k];
   };
-  for (const t of db.tasks) {
+  for (const t of o.storeTasks ? o.storeTasks(db.tasks) : db.tasks) {
+    if (t.veiled && t.sealed && t.sealScope === 'list') {
+      // Everything private is in the blob; replace whatever the server had (including fields
+      // only other apps know), so nothing readable is left next to it.
+      put('task', t.id, { _replace: true, listId: t.listId, locked: !!t.locked, sealed: t.sealed, sealScope: 'list', createdAt: t.createdAt, sort: t.order });
+      continue;
+    }
     const tagIds = [...new Set(t.tags.filter(x => x.trim()).map(tagId))].sort();
-    put('task', t.id, {
+    const p: Payload = {
       title: t.title, notes: t.notes, priority: t.priority, bucket: t.when,
       dueDate: t.dueDate, dueTime: t.dueTime, listId: t.listId, tagIds,
       completed: !!t.completedAt, completedAt: t.completedAt, createdAt: t.createdAt, sort: t.order,
-    });
+    };
+    if (t.locked !== undefined) p.locked = !!t.locked;
+    if (t.veiled && t.sealed) {
+      // Locked task: title and dates stay readable; notes and checklist are only in the blob.
+      p.notes = ''; p.sealed = t.sealed; p.sealScope = 'task';
+      put('task', t.id, p);
+      continue;
+    }
+    if (t.sealed === null) { p.sealed = null; p.sealScope = null; }   // lock removed: clear the blob
+    put('task', t.id, p);
     t.checklist.forEach((c, i) => put('checklist_item', c.id, { taskId: t.id, title: c.title, done: c.done, sort: i }));
   }
   for (const [id, name] of Object.entries(o.tagNames)) put('tag', id, { name });
@@ -151,6 +175,19 @@ export function project(db: DB, o: ProjectOptions): Map<string, Rec> {
       for (const x of m.logs) put('manifest_entry', x.id, { manifestationId: m.id, date: x.date, amount: x.amount, note: x.note });
       for (const x of m.notes) put('manifest_note', x.id, { manifestationId: m.id, text: x.text, kind: x.kind, createdAt: x.createdAt });
     }
+    for (const i of db.images) {
+      put('manifest_image', i.id, {
+        manifestationId: i.manifestationId, caption: i.caption, width: i.width, height: i.height,
+        path: i.path, createdAt: i.createdAt, sort: i.order,
+      });
+    }
+  }
+  for (const b of db.books) {
+    put('book', b.id, {
+      title: b.title, author: b.author, status: b.status, coverUrl: b.coverUrl, coverId: b.coverId, coverPath: b.coverPath,
+      totalPages: b.totalPages, currentPage: b.currentPage, percent: b.percent, startedAt: b.startedAt, finishedAt: b.finishedAt,
+      rating: b.rating, notes: b.notes, createdAt: b.createdAt, sort: b.order,
+    });
   }
   return out;
 }
@@ -181,11 +218,22 @@ export function indexChildren(mirror: Mirror): Map<string, Row[]> {
 
 export function buildList(r: Row): TaskList {
   const p = r.payload;
-  return { id: r.id, name: str(p.name, 'List'), color: fromHex(p.color, '#4A6B12'), icon: str(p.emoji) || '•' };
+  const l: TaskList = { id: r.id, name: str(p.name, 'List'), color: fromHex(p.color, '#4A6B12'), icon: str(p.emoji) || '•' };
+  if (typeof p.locked === 'boolean') l.locked = p.locked;
+  return l;
 }
 
 export function buildTask(r: Row, kids: Row[], tagNames: Record<string, string>): Task {
   const p = r.payload;
+  const sealed = typeof p.sealed === 'string' && p.sealed ? p.sealed : null;
+  if (sealed && str(p.sealScope) === 'list') {
+    // Encrypted until unlocked (lockbox.ts opens it).
+    return {
+      id: r.id, title: '', notes: '', priority: 0, when: 'inbox', dueDate: null, dueTime: null, tags: [], checklist: [],
+      listId: strOrNull(p.listId), completedAt: null, createdAt: str(p.createdAt, r.client_ts), order: num(p.sort, Date.now()),
+      locked: bool(p.locked), sealed, sealScope: 'list', veiled: true,
+    };
+  }
   const checklist: ChecklistItem[] = kids
     .filter(k => k.entity === 'checklist_item')
     .map(k => ({ id: k.id, title: str(k.payload.title), done: bool(k.payload.done) }));
@@ -198,6 +246,34 @@ export function buildTask(r: Row, kids: Row[], tagNames: Record<string, string>)
     tags: (Array.isArray(p.tagIds) ? p.tagIds : []).map(id => tagNames[String(id)]).filter((x): x is string => !!x),
     checklist, listId: strOrNull(p.listId),
     completedAt: bool(p.completed) ? (strOrNull(p.completedAt) ?? r.client_ts) : null,
+    createdAt: str(p.createdAt, r.client_ts), order: num(p.sort, Date.now()),
+    ...(typeof p.locked === 'boolean' ? { locked: p.locked } : {}),
+    ...(sealed ? { notes: '', checklist: [], sealed, sealScope: 'task' as const, veiled: true } : p.sealed === null ? { sealed: null } : {}),
+  };
+}
+
+export function buildImage(r: Row): VisionImage {
+  const p = r.payload;
+  return {
+    id: r.id, manifestationId: strOrNull(p.manifestationId), caption: str(p.caption),
+    width: Math.max(1, num(p.width, 1)), height: Math.max(1, num(p.height, 1)), path: strOrNull(p.path),
+    createdAt: str(p.createdAt, r.client_ts), order: num(p.sort, Date.now()),
+  };
+}
+
+export function buildBook(r: Row): Book {
+  const p = r.payload;
+  const status = str(p.status, 'want');
+  const coverPath = strOrNull(p.coverPath);
+  return {
+    id: r.id, title: str(p.title), author: str(p.author),
+    status: status === 'reading' || status === 'done' ? status : 'want',
+    coverUrl: strOrNull(p.coverUrl),
+    coverId: strOrNull(p.coverId) ?? (coverPath ? coverPath.split('/').pop()!.replace(/\.[a-z]+$/i, '') : null), coverPath,
+    totalPages: Math.max(0, Math.round(num(p.totalPages))), currentPage: Math.max(0, Math.round(num(p.currentPage))),
+    percent: Math.max(0, Math.min(100, num(p.percent))),
+    startedAt: strOrNull(p.startedAt)?.slice(0, 10) ?? null, finishedAt: strOrNull(p.finishedAt)?.slice(0, 10) ?? null,
+    rating: Math.max(0, Math.min(5, Math.round(num(p.rating)))), notes: str(p.notes),
     createdAt: str(p.createdAt, r.client_ts), order: num(p.sort, Date.now()),
   };
 }
@@ -271,6 +347,8 @@ export function buildManifestation(r: Row, kids: Row[]): Manifestation {
 export function applySettings(s: Settings, p: Payload): Settings {
   const next = { ...s } as Record<string, unknown>;
   for (const k of SYNCED_SETTINGS) if (k in p && p[k] !== null && p[k] !== undefined && typeof p[k] === typeof s[k]) next[k] = p[k];
+  // The lock password's check value is never replaced by an empty one (a device that hasn't set it yet).
+  if (!p.lockCheck && s.lockCheck) { next.lockCheck = s.lockCheck; next.lockHint = s.lockHint; }
   return next as unknown as Settings;
 }
 
@@ -302,5 +380,6 @@ export const recHash = (r: Rec) => hash(stable(r.payload));
 
 /** Does this browser hold anything worth keeping (beyond untouched defaults)? */
 export function hasUserData(db: DB): boolean {
-  return db.tasks.length + db.habits.length + db.lists.length + db.countdowns.length + db.manifestations.length + db.focus.length > 0;
+  return db.tasks.length + db.habits.length + db.lists.length + db.countdowns.length + db.manifestations.length + db.focus.length
+    + db.images.length + db.books.length > 0;
 }

@@ -91,7 +91,7 @@ enum TaskQueries {
 
     /// Custom list: sections in order, unsectioned tasks first.
     static func sectionGroups(for list: TaskList, showCompleted: Bool) -> [TaskGroup] {
-        let tasks = (list.tasks ?? []).filter { showCompleted || !$0.isCompleted }.sorted { $0.sortIndex < $1.sortIndex }
+        let tasks = (list.tasks ?? []).filter { !$0.isVeiled && (showCompleted || !$0.isCompleted) }.sorted { $0.sortIndex < $1.sortIndex }
         var out: [TaskGroup] = []
         let loose = tasks.filter { $0.section == nil }
         if !loose.isEmpty { out.append(TaskGroup(id: "loose", title: "", tasks: loose)) }

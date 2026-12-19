@@ -4,7 +4,7 @@ import CoreData
 import Observation
 
 enum Tool: String, CaseIterable, Identifiable, Hashable {
-    case tasks, calendar, habits, manifest, focus, matrix, countdown, stats
+    case tasks, calendar, habits, manifest, books, focus, matrix, countdown, stats
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -12,6 +12,7 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
         case .calendar: "Calendar"
         case .habits: "Habits"
         case .manifest: "Manifest"
+        case .books: "Books"
         case .focus: "Focus"
         case .matrix: "Matrix"
         case .countdown: "Countdown"
@@ -24,6 +25,7 @@ enum Tool: String, CaseIterable, Identifiable, Hashable {
         case .calendar: "calendar"
         case .habits: "leaf.fill"
         case .manifest: "sparkles"
+        case .books: "books.vertical.fill"
         case .focus: "timer"
         case .matrix: "square.grid.2x2.fill"
         case .countdown: "hourglass"
@@ -78,6 +80,7 @@ enum Celebration: Equatable {
     case goalAchieved(String)
     case manifestProgress(Int, String)
     case manifestAchieved(String)
+    case bookFinished(String)
 
     var title: String {
         switch self {
@@ -89,6 +92,7 @@ enum Celebration: Equatable {
         case .goalAchieved(let name): "Goal achieved: \(name)"
         case .manifestProgress(let pct, _): "\(pct)% of the way"
         case .manifestAchieved(let name): "Manifested: \(name)"
+        case .bookFinished(let name): "Finished “\(name)”"
         }
     }
     /// One calm line in the KARMA voice: celebrate the action, not the outcome.
@@ -100,6 +104,7 @@ enum Celebration: Equatable {
         case .focusComplete: "Well spent. Take a breath."
         case .manifestProgress(_, let name): "\(name). Keep taking the next step."
         case .manifestAchieved: "You did the work. Let it land."
+        case .bookFinished: "Page by page. Well read."
         default: nil
         }
     }
@@ -113,6 +118,7 @@ enum Celebration: Equatable {
         case .goalAchieved: "trophy.fill"
         case .manifestProgress: "sparkles"
         case .manifestAchieved: "sparkles"
+        case .bookFinished: "books.vertical.fill"
         }
     }
     var isBig: Bool {
@@ -132,6 +138,9 @@ final class AppModel {
     var quickAddPresented = false
     var newListPresented = false
     var celebration: Celebration?
+    /// Lock password sheets (setup, unlock, change, reset), and what to do once unlocked.
+    var lockSheet: LockSheet?
+    var pendingAfterUnlock: (@MainActor () -> Void)?
     /// Bumped on programmatic navigation so the iPhone shell can switch tabs / push screens.
     var navToken = 0
 
@@ -170,6 +179,7 @@ final class AppModel {
     func start(context: ModelContext) {
         guard !started else { return }
         started = true
+        LockService.shared.attach(context: context)
         focus.attach(context: context, app: self)
         sync.start()
         cloud.attach(context: context)
@@ -197,6 +207,7 @@ final class AppModel {
         case .background: refreshBadgeSoon(); vault.appMovedToBackground()
         default: break
         }
+        LockService.shared.scenePhaseChanged(phase)
         cloud.scenePhaseChanged(phase)
     }
 

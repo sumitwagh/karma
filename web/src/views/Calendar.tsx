@@ -8,11 +8,12 @@ import { play } from '../lib/sound';
 import { checkHabit } from '../lib/feedback';
 import { Checkbox, PriorityFlag, Segmented } from '../components/ui';
 import { useSwipe } from '../components/useSwipe';
+import { useVisibleTasks } from './Locks';
 
 type Mode = 'day' | 'week' | 'month';
 
 export function CalendarView({ onOpenTask }: { onOpenTask: (id: string) => void }) {
-  const tasks = useDB(d => d.tasks);
+  const tasks = useVisibleTasks();
   const habits = useDB(d => d.habits);
   const weekStartsOn = useDB(d => d.settings.weekStartsOn);
   const [mode, setModeState] = useState<Mode>(() => (localStorage.getItem('karma.cal.mode') as Mode) || 'month');

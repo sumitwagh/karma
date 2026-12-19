@@ -75,7 +75,19 @@ export const api = {
     call<void>('admin_update_user', { p_user: id, p_display_name: p.display_name ?? null, p_role: p.role ?? null, p_plan: p.plan ?? null }),
   setSuspended: (id: string, suspended: boolean, reason: string | null) => call<void>('admin_set_suspended', { p_user: id, p_suspended: suspended, p_reason: reason }),
   signOutUser: (id: string) => call<void>('admin_sign_out_user', { p_user: id }),
-  deleteUser: (id: string) => call<void>('admin_delete_user', { p_user: id }),
+  /** Through the delete-account function, so the user's files are removed and Apple access is revoked too. */
+  deleteUser: async (id: string) => {
+    const { data, error } = await sb.functions.invoke('delete-account', { body: { user_id: id } });
+    if (error) {
+      // Fall back to the database function (no file cleanup) if the Edge Function isn't reachable.
+      if (/Failed to send|fetch|network/i.test(error.message)) return call<void>('admin_delete_user', { p_user: id });
+      const ctx = (error as { context?: Response }).context;
+      const msg = ctx ? ((await ctx.json().catch(() => null)) as { error?: string } | null)?.error : null;
+      throw new Error(msg || error.message);
+    }
+    if (!(data as { deleted?: boolean } | null)?.deleted) throw new Error('The account could not be deleted');
+  },
+  mediaUsage: (id: string) => call<{ files: number; bytes: number }>('admin_media_usage', { p_user: id }),
 };
 
 // ——— Formatting ———

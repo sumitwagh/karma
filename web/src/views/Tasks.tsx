@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowUpDown, Calendar, CalendarClock, ChevronRight, Inbox, Layers, Archive, BookCheck, Plus, Star, Trash2, X, ListChecks, Sun } from 'lucide-react';
+import { ArrowUpDown, Calendar, CalendarClock, ChevronRight, Inbox, Layers, Archive, BookCheck, Plus, Star, Trash2, X, ListChecks, Sun, Lock, LockOpen } from 'lucide-react';
 import type { Priority, Task } from '../lib/types';
 import { actions, useDB } from '../lib/store';
 import { parseQuickAdd } from '../lib/quickadd';
@@ -11,6 +11,8 @@ import { activeOn, isDone, dailyTarget, amount } from '../lib/habits';
 import { Checkbox, Empty, PriorityButton, PriorityFlag } from '../components/ui';
 import { DeadlinePicker } from '../components/DeadlinePicker';
 import { useSwipe } from '../components/useSwipe';
+import { useLockbox } from '../lib/lockbox';
+import { LockNowButton, LockedListScreen, LockedTaskContent, UnlockPrompt, requireUnlock, toggleListLock, toggleTaskLock, useVisibleTasks } from './Locks';
 
 export type SmartList = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' | 'logbook';
 export type ListSel = { kind: 'smart'; id: SmartList } | { kind: 'list'; id: string };
@@ -64,8 +66,12 @@ export function listCount(tasks: Task[], sel: ListSel) {
 type Group = { key: string; title: string; tasks: Task[]; tone?: 'danger' };
 
 export function TasksView({ sel, selectedId, onSelect }: { sel: ListSel; selectedId: string | null; onSelect: (id: string | null) => void }) {
-  const tasks = useDB(d => d.tasks);
+  const tasks = useVisibleTasks();
   const lists = useDB(d => d.lists);
+  const hasLockPassword = useDB(d => !!d.settings.lockCheck);
+  const lb = useLockbox();
+  const list = sel.kind === 'list' ? lists.find(l => l.id === sel.id) : undefined;
+  const listLocked = !!list?.locked && !lb.unlocked && hasLockPassword;
   const habits = useDB(d => d.habits);
   const sort = useDB(d => d.settings.taskSort);
   const [recent, setRecent] = useState<Set<string>>(new Set());
@@ -134,12 +140,24 @@ export function TasksView({ sel, selectedId, onSelect }: { sel: ListSel; selecte
         <button className="btn ghost sm" onClick={nextSort} title="Change sort" aria-label={`Sort by ${sort}`}>
           <ArrowUpDown size={14} /> {sort === 'date' ? 'Date' : sort === 'priority' ? 'Priority' : 'Title'}
         </button>
+        {list?.locked && <LockNowButton />}
+        {list && (
+          <button className={`icon-btn ${list.locked ? 'on' : ''}`} title={list.locked ? 'Remove lock' : 'Lock list'} aria-label={list.locked ? 'Remove lock from list' : 'Lock list'}
+            onClick={() => toggleListLock(list.id, !!list.locked, list.name)}>
+            {list.locked ? <Lock size={16} /> : <LockOpen size={16} />}
+          </button>
+        )}
         {sel.kind === 'list' && (
-          <button className="icon-btn" title="Delete list" aria-label="Delete list" onClick={() => { if (confirm(`Delete “${title}”? Its tasks move to Anytime.`)) actions.deleteList(sel.id); }}>
+          <button className="icon-btn" title="Delete list" aria-label="Delete list" onClick={() => {
+            const del = () => { if (confirm(`Delete “${title}”? Its tasks move to Anytime${list?.locked ? ' and are no longer locked' : ''}.`)) actions.deleteList(sel.id); };
+            if (list?.locked) requireUnlock(del); else del();
+          }}>
             <Trash2 size={16} />
           </button>
         )}
       </div>
+
+      {listLocked && list ? <LockedListScreen name={list.name} /> : <>
 
       {sel.kind === 'smart' && sel.id === 'today' && <ManifestMiniWidgets />}
       {!(sel.kind === 'smart' && sel.id === 'logbook') && <QuickAdd sel={sel} />}
@@ -180,12 +198,13 @@ export function TasksView({ sel, selectedId, onSelect }: { sel: ListSel; selecte
         </section>
       ))}
       <RecentlyCompleted sel={sel} hidden={recent} selectedId={selectedId} onSelect={onSelect} onToggle={toggle} />
+      </>}
     </div>
   );
 }
 
 function RecentlyCompleted({ sel, hidden, selectedId, onSelect, onToggle }: { sel: ListSel; hidden: Set<string>; selectedId: string | null; onSelect: (id: string) => void; onToggle: (t: Task) => void }) {
-  const tasks = useDB(d => d.tasks);
+  const tasks = useVisibleTasks();
   const [open, setOpen] = useState(() => localStorage.getItem('karma.recentOpen') === '1');
   const items = recentlyCompleted(tasks, sel).filter(t => !hidden.has(t.id));
   if (!items.length) return null;
@@ -211,7 +230,7 @@ function TaskRow({ task: t, selected, onSelect, onToggle }: { task: Task; select
   const list = lists.find(l => l.id === t.listId);
   const due = t.dueDate ? diffDays(parseKey(t.dueDate), today()) : null;
   const doneItems = t.checklist.filter(c => c.done).length;
-  const hasMeta = !!t.dueDate || !!list || t.checklist.length > 0 || t.tags.length > 0;
+  const hasMeta = !!t.dueDate || !!list || t.checklist.length > 0 || t.tags.length > 0 || !!t.locked;
   const swipe = useSwipe({
     onRight: onToggle,
     onLeft: () => { actions.deleteTask(t.id); play('uncheck'); toast(`Deleted “${t.title}”`, () => actions.addTask(t)); },
@@ -230,7 +249,7 @@ function TaskRow({ task: t, selected, onSelect, onToggle }: { task: Task; select
       <Checkbox checked={!!t.completedAt} onChange={onToggle} priority={t.priority} label={`Complete ${t.title}`} />
       <div className="body">
         <span className="title">{t.title || 'Untitled'}</span>
-        {t.notes && !t.completedAt && <span className="notes">{t.notes}</span>}
+        {t.notes && !t.completedAt && !t.locked && <span className="notes">{t.notes}</span>}
         {hasMeta && (
           <span className="meta-line">
             {t.dueDate && (
@@ -238,7 +257,8 @@ function TaskRow({ task: t, selected, onSelect, onToggle }: { task: Task; select
                 <Calendar size={11} /> {relativeLabel(t.dueDate).replace(' days overdue', 'd overdue')}{t.dueTime ? ` · ${t.dueTime}` : ''}
               </span>
             )}
-            {list && <span><i className="dot" style={{ background: list.color }} />{list.name}</span>}
+            {t.locked && <span className="lk-meta" title={t.veiled ? 'Locked' : 'Locked · open on this device'}>{t.veiled ? <Lock size={11} /> : <LockOpen size={11} />} Locked</span>}
+            {list && <span><i className="dot" style={{ background: list.color }} />{list.locked && <Lock size={10} />}{list.name}</span>}
             {t.checklist.length > 0 && <span><ListChecks size={11} /> {doneItems}/{t.checklist.length}</span>}
             {t.tags.slice(0, 2).map(tag => <span key={tag}>#{tag}</span>)}
           </span>
@@ -288,6 +308,20 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
   const [newItem, setNewItem] = useState('');
   if (!task) return null;
   const set = (p: Partial<Task>) => actions.updateTask(task.id, p);
+  const inLockedList = !!lists.find(l => l.id === task.listId)?.locked;
+  if (task.veiled && task.sealScope === 'list') {
+    // Its list was locked while this was open.
+    return (
+      <aside className="detail-pane" aria-label="Task details">
+        <div className="detail-top"><div className="grow" /><button className="icon-btn" aria-label="Close" onClick={onClose}><X size={18} /></button></div>
+        <div className="detail-body"><UnlockPrompt compact title="This task is in a locked list" text="Enter your password to see it." /></div>
+      </aside>
+    );
+  }
+  const moveTo = (listId: string | null) => {
+    const go = () => set({ listId, when: listId ? 'anytime' : task.when });
+    if (listId && lists.find(l => l.id === listId)?.locked) requireUnlock(go); else go();
+  };
   return (
     <aside className="detail-pane" aria-label="Task details">
       <div className="detail-top">
@@ -295,10 +329,16 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
         <DeadlinePicker date={task.dueDate} time={task.dueTime} onChange={(d, t) => set({ dueDate: d, dueTime: d ? t : null, when: d ? 'anytime' : task.when })} />
         <div className="grow" />
         <PriorityButton value={task.priority} onChange={p => set({ priority: p })} />
+        <button className={`icon-btn ${task.locked || inLockedList ? 'on' : ''}`} disabled={inLockedList}
+          title={inLockedList ? 'Locked with its list' : task.locked ? 'Remove lock' : 'Lock notes and checklist'}
+          aria-label={task.locked ? 'Remove lock' : 'Lock task'} onClick={() => toggleTaskLock(task)}>
+          {task.locked || inLockedList ? <Lock size={16} /> : <LockOpen size={16} />}
+        </button>
         <button className="icon-btn" aria-label="Close" onClick={onClose}><X size={18} /></button>
       </div>
       <div className="detail-body">
         <input className="title-input" value={task.title} placeholder="Task name" onChange={e => set({ title: e.target.value })} aria-label="Title" />
+        {task.veiled ? <LockedTaskContent task={task} /> : <>
         <textarea className="notes-input" value={task.notes} placeholder="Notes" onChange={e => set({ notes: e.target.value })} aria-label="Notes" />
 
         <span className="label">Checklist</span>
@@ -315,11 +355,12 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
           <input value={newItem} placeholder="Add item" onChange={e => setNewItem(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && newItem.trim()) { set({ checklist: [...task.checklist, { id: Math.random().toString(36).slice(2), title: newItem.trim(), done: false }] }); setNewItem(''); } }} />
         </div>
+        </>}
 
         <span className="label">List</span>
-        <select className="field" value={task.listId ?? ''} onChange={e => set({ listId: e.target.value || null, when: e.target.value ? 'anytime' : task.when })}>
+        <select className="field" value={task.listId ?? ''} onChange={e => moveTo(e.target.value || null)}>
           <option value="">No list</option>
-          {lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+          {lists.map(l => <option key={l.id} value={l.id}>{l.locked ? '🔒 ' : ''}{l.name}</option>)}
         </select>
 
         <span className="label">When</span>

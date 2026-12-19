@@ -16,6 +16,7 @@ struct TaskListScreen: View {
     @State private var renaming = false
     @State private var renameText = ""
     @AppStorage("tasks.sort") private var sortRaw = TaskSort.date.rawValue
+    @State private var locks = LockService.shared
     private var sort: TaskSort { TaskSort(rawValue: sortRaw) ?? .date }
 
     private var customList: TaskList? {
@@ -32,7 +33,17 @@ struct TaskListScreen: View {
 
     var body: some View {
         Group {
-            if let list = customList, list.viewMode == .board {
+            if let list = customList, list.isLocked, !locks.isUnlocked, locks.hasPassword {
+                VStack(alignment: .leading, spacing: 0) {
+                    #if os(macOS)
+                    header.padding(.horizontal, Space.xl).padding(.top, Space.l)
+                    #endif
+                    LockedListView(list: list)
+                }
+                #if os(iOS)
+                .toolbar { ToolbarItem(placement: .primaryAction) { listMenu(list) } }
+                #endif
+            } else if let list = customList, list.viewMode == .board {
                 VStack(alignment: .leading, spacing: 0) {
                     header.padding(.horizontal, Space.xl).padding(.bottom, Space.s)
                     BoardView(list: list, onSelect: select)
@@ -76,6 +87,20 @@ struct TaskListScreen: View {
             QuickAddField(context: quickAddContext, placeholder: "Add task to “\(quickAddName)”")
                 .listRowSeparator(.hidden)
                 .listRowInsets(rowInsets(top: Space.s, bottom: Space.s))
+
+            if let list = customList, locks.isUnlocked {
+                let older = locks.olderLocked(list.tasks ?? [])
+                if let first = older.first {
+                    Button { app.lockSheet = .older(first.sealedBlob ?? "") } label: {
+                        Label("\(older.count) task\(older.count == 1 ? "" : "s") locked with an earlier password — Open", systemImage: "key.fill")
+                            .font(.footnote.weight(.medium)).foregroundStyle(Palette.warning)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(rowInsets(bottom: Space.s))
+                    .selectionDisabled()
+                }
+            }
 
             if groups.allSatisfy({ $0.tasks.isEmpty }) && todayHabits.isEmpty {
                 emptyState.listRowSeparator(.hidden)
@@ -139,7 +164,7 @@ struct TaskListScreen: View {
 
     /// Folded "Completed" section: what you finished here recently (today in Today, last 7 days elsewhere).
     @ViewBuilder private var recentlyCompletedSection: some View {
-        let recent = (customList?.viewMode == .board || showCompleted) ? [] : TaskQueries.recentlyCompleted(for: selection, in: allTasks)
+        let recent = (customList?.viewMode == .board || showCompleted) ? [] : TaskQueries.recentlyCompleted(for: selection, in: allTasks.visible)
         if !recent.isEmpty {
             GroupHeader(title: selection == .smart(.today) ? "Completed today" : "Recently completed",
                         count: recent.count, tint: Palette.inkSecondary,
@@ -208,7 +233,7 @@ struct TaskListScreen: View {
     private var rawGroups: [TaskGroup] {
         switch selection {
         case .smart(let smart):
-            let tasks = TaskQueries.tasks(for: smart, in: allTasks)
+            let tasks = TaskQueries.tasks(for: smart, in: allTasks.visible)
             switch smart {
             case .inbox, .upcoming: return TaskQueries.dateGroups(tasks)
             case .today:
@@ -309,16 +334,24 @@ struct TaskListScreen: View {
 
     private func listMenu(_ list: TaskList) -> some View {
         Menu {
+            if locks.hasPassword && list.isLocked && locks.isUnlocked {
+                Button { withMotion(Motion.snappy) { locks.lockNow() }; SoundFX.shared.play(.uncheck) } label: { Label("Lock Now", systemImage: "lock.fill") }
+            }
+            Button { app.toggleLock(list) } label: {
+                Label(list.isLocked ? "Remove Lock" : "Lock List…", systemImage: list.isLocked ? "lock.open" : "lock")
+            }
+            Divider()
             Toggle("Show Completed", isOn: $showCompleted)
             Button { renameText = list.name; renaming = true } label: { Label("Rename…", systemImage: "pencil") }
             Button { addSection(to: list) } label: { Label("Add Section", systemImage: "rectangle.split.3x1") }
             Divider()
             Button(role: .destructive) {
-                app.selection = .smart(.inbox)
-                context.delete(list)
+                let delete = { app.selection = .smart(.inbox); context.delete(list) }
+                if list.isLocked { app.requireUnlock(delete) } else { delete() }
             } label: { Label("Delete List", systemImage: "trash") }
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.inkSecondary)
+            Image(systemName: list.isLocked ? "lock.fill" : "ellipsis").font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(list.isLocked ? Palette.accent : Palette.inkSecondary)
                 .frame(width: 30, height: 30)
         }
         .menuStyle(.button)

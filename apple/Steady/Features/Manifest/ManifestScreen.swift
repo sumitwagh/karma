@@ -112,6 +112,8 @@ struct ManifestDashboard: View {
     @State private var creating = false
     @State private var logging: Manifestation?
     @State private var path: [PersistentIdentifier] = []
+    @AppStorage("manifest.tab") private var tab = "goals"
+    @Query private var pictures: [VisionImage]
 
     private var shown: [Manifestation] {
         let list: [Manifestation]
@@ -132,7 +134,10 @@ struct ManifestDashboard: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
                     header
-                    if all.isEmpty {
+                    tabs
+                    if tab == "board" {
+                        VisionBoardView()
+                    } else if all.isEmpty {
                         emptyState
                     } else {
                         if let focus = todaysIntention { IntentionCard(manifestation: focus) }
@@ -187,6 +192,30 @@ struct ManifestDashboard: View {
         .sheet(item: $logging) { m in LogProgressSheet(manifestation: m) }
     }
 
+    private var tabs: some View {
+        HStack(spacing: 6) {
+            tabButton("goals", "Goals", "target", all.count)
+            tabButton("board", "Vision Board", "photo.on.rectangle.angled", pictures.count)
+        }
+    }
+
+    private func tabButton(_ id: String, _ title: String, _ icon: String, _ n: Int) -> some View {
+        let on = tab == id
+        return Button { withMotion(Motion.snappy) { tab = id }; SoundFX.shared.play(.tap) } label: {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                Text(title)
+                Text("\(n)").monospacedDigit().opacity(0.6)
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 14).frame(height: 34)
+            .foregroundStyle(on ? Palette.background : Palette.inkSecondary)
+            .background(on ? Palette.ink : Palette.fill, in: Capsule())
+        }
+        .buttonStyle(PressableStyle(scale: 0.96))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
     private var horizontalPad: CGFloat {
         #if os(iOS)
         Space.l
@@ -211,6 +240,7 @@ struct ManifestDashboard: View {
                     .help("Lock now")
                     .accessibilityLabel("Lock Manifest")
             }
+            if tab != "board" {
             Button { creating = true } label: {
                 Label("New", systemImage: "plus").font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 14).frame(height: 34)
@@ -219,6 +249,7 @@ struct ManifestDashboard: View {
             .buttonBorderShape(.capsule)
             .tint(Palette.accent)
             .keyboardShortcut("n", modifiers: [.command, .option])
+            }
         }
     }
 
@@ -342,6 +373,9 @@ struct ManifestCard: View {
         let pace = ManifestMath.pace(m)
         let streak = ManifestMath.streak(m)
         VStack(alignment: .leading, spacing: Space.m) {
+            GoalBanner(goalID: m.uid.uuidString.lowercased())
+                .padding(.horizontal, -Space.l)
+                .padding(.top, -Space.l)
             HStack(spacing: Space.s) {
                 Label(m.category.title, systemImage: m.symbol)
                     .labelStyle(TightLabelStyle())
@@ -392,6 +426,7 @@ struct ManifestCard: View {
         }
         .padding(Space.l)
         .background(Palette.card, in: .rect(cornerRadius: Radius.card + 4, style: .continuous))
+        .clipShape(.rect(cornerRadius: Radius.card + 4, style: .continuous))
         .opacity(m.status == .paused ? 0.7 : 1)
         .contentShape(.rect(cornerRadius: Radius.card + 4))
         .accessibilityElement(children: .combine)

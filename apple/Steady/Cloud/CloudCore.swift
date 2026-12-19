@@ -112,7 +112,8 @@ struct SyncRec {
 enum SyncEntity {
     /// Parents before children, so one pass can link everything.
     static let order = ["settings", "tag", "list", "section", "task", "checklist_item", "habit", "habit_log",
-                        "focus_session", "countdown", "manifestation", "manifest_milestone", "manifest_entry", "manifest_note"]
+                        "focus_session", "countdown", "manifestation", "manifest_milestone", "manifest_entry", "manifest_note",
+                        "manifest_image", "book"]
     static func rank(_ e: String) -> Int { order.firstIndex(of: e) ?? order.count }
 
     /// Child entity → (parent entity, field naming the parent).

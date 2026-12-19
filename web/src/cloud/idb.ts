@@ -25,3 +25,9 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
 export const idbGet = <T>(key: string) => tx<T | undefined>('readonly', s => s.get(key) as IDBRequest<T | undefined>);
 export const idbSet = (key: string, value: unknown) => tx('readwrite', s => s.put(value, key)).then(() => undefined);
 export const idbDel = (key: string) => tx('readwrite', s => s.delete(key)).then(() => undefined);
+
+/** Delete every key starting with a prefix (e.g. all pictures on sign-out). */
+export async function idbDelPrefix(prefix: string): Promise<void> {
+  const keys = await tx<IDBValidKey[]>('readonly', s => s.getAllKeys());
+  for (const k of keys) if (typeof k === 'string' && k.startsWith(prefix)) await idbDel(k);
+}
