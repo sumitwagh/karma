@@ -346,7 +346,7 @@ struct TaskListScreen: View {
             Button { addSection(to: list) } label: { Label("Add Section", systemImage: "rectangle.split.3x1") }
             Divider()
             Button(role: .destructive) {
-                let delete = { app.selection = .smart(.inbox); context.delete(list) }
+                let delete: @MainActor () -> Void = { app.selection = .smart(.inbox); context.delete(list) }
                 if list.isLocked { app.requireUnlock(delete) } else { delete() }
             } label: { Label("Delete List", systemImage: "trash") }
         } label: {

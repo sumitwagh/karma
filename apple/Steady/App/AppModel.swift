@@ -180,6 +180,9 @@ final class AppModel {
         guard !started else { return }
         started = true
         LockService.shared.attach(context: context)
+        #if DEBUG && canImport(UIKit)
+        if debugRoute == "tour" { DebugTour.run(app: self, context: context) }
+        #endif
         focus.attach(context: context, app: self)
         sync.start()
         cloud.attach(context: context)

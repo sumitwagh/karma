@@ -182,7 +182,7 @@ struct TaskDetailView: View {
         HStack(spacing: Space.s) {
             Menu {
                 Picker("List", selection: Binding(get: { task.list?.uid }, set: { uid in
-                    let move = {
+                    let move: @MainActor () -> Void = {
                         withMotion {
                             task.list = lists.first { $0.uid == uid }
                             task.section = nil

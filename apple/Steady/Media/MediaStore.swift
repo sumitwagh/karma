@@ -26,14 +26,14 @@ final class MediaStore {
 
     /// Bumped whenever a file appears or disappears, so views showing pictures refresh.
     private(set) var version = 0
-    private let cache = NSCache<NSString, PlatformImage>()
+    @ObservationIgnored private let cache = NSCache<NSString, PlatformImage>()
     private var downloading: Set<String> = []
     private var failedDownloads: Set<String> = []
 
     private static let bucket = "media"
     private static let trashKey = "media.trash"
 
-    private lazy var folder: URL = {
+    @ObservationIgnored private let folder: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "KarmaMedia", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         #if os(iOS)
