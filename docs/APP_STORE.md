@@ -90,9 +90,12 @@ Tracking: **No** (no data is used for tracking; no data brokers; no ad networks)
 | Identifiers › Device ID (random per-install ID, not IDFA/IDFV) | Yes | Yes | No | App Functionality |
 | Usage Data › Product Interaction (daily open/sync counts) | Yes | Yes | No | Analytics |
 | Diagnostics › Other Diagnostic Data (sync/sign-in error reports) | Yes | Yes | No | App Functionality |
+| User Content › Photos or Videos (vision-board pictures and book covers you add; signed-in users only) | Yes | Yes | No | App Functionality |
 
-Not collected: location, contacts, health, financial info, browsing/search history, photos, audio, purchases, sensitive info, crash logs (Apple’s own crash reports are separate and opt-in by the user). Calendar events are read on-device only and never leave it.
+Not collected: location, contacts, health, financial info, browsing/search history, audio, purchases, sensitive info, crash logs (Apple’s own crash reports are separate and opt-in by the user). Calendar events are read on-device only and never leave it.
 Guests (no account) — nothing is collected.
+
+Book search sends the typed search text to Open Library (a third-party service) and loads cover images from it. Open Library is not an advertising or tracking network; disclose it in the App Review notes.
 
 ## 6. App Review notes (paste into App Store Connect)
 

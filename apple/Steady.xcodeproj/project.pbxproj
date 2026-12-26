@@ -319,7 +319,7 @@
 				INFOPLIST_FILE = "Config/Steady-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Karma;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Karma uses Face ID to keep your manifestations private.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Karma uses Face ID to unlock your locked lists and tasks.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Karma shows your calendar events next to your tasks. Events are read-only.";
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
@@ -373,7 +373,7 @@
 				INFOPLIST_FILE = "Config/Steady-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Karma;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Karma uses Face ID to keep your manifestations private.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Karma uses Face ID to unlock your locked lists and tasks.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Karma shows your calendar events next to your tasks. Events are read-only.";
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
